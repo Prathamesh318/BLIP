@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app.bot.delivery import deliver_bot_reply
+from app.bot.telegram_client import normalize_webhook_secret
 from app.scheduler.recurring_job import run_recurring_dispatch
 from app.scheduler.sunday_job import run_sunday_summary_dispatch
 from app.summary.service import build_weekly_summary, format_weekly_summary
@@ -90,8 +92,11 @@ def create_router() -> APIRouter:
         x_telegram_bot_api_secret_token: str | None = Header(default=None),
     ) -> dict[str, Any]:
         settings = request.app.state.settings
-        if settings.telegram_webhook_secret:
-            if x_telegram_bot_api_secret_token != settings.telegram_webhook_secret:
+        expected_secret = normalize_webhook_secret(settings.telegram_webhook_secret)
+        if expected_secret:
+            if not x_telegram_bot_api_secret_token or not hmac.compare_digest(
+                x_telegram_bot_api_secret_token, expected_secret
+            ):
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail="Invalid webhook secret token",

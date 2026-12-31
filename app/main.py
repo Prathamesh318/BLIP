@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.routes import create_router
 from app.bot.delivery import deliver_bot_reply
 from app.bot.handler import TrackerBotHandler
-from app.bot.telegram_client import TelegramBotClient
+from app.bot.telegram_client import TelegramBotClient, normalize_webhook_secret
 from app.config import Settings
 from app.db.repository_protocol import TrackerRepository
 from app.db.sqlite_repo import SQLiteRepository
@@ -161,10 +161,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 tasks.append(asyncio.create_task(_telegram_polling_loop(app, stop_event)))
             elif mode == "webhook" and cfg.telegram_webhook_url:
                 try:
-                    await tg_client.set_webhook(
-                        cfg.telegram_webhook_url,
-                        secret_token=cfg.telegram_webhook_secret or None,
-                    )
+                    webhook_url = cfg.telegram_webhook_url.strip()
+                    secret = normalize_webhook_secret(cfg.telegram_webhook_secret) or None
+                    await tg_client.set_webhook(webhook_url, secret_token=secret)
+                    logger.info("Registered Telegram webhook at %s", webhook_url)
                 except Exception as exc:
                     logger.warning("Failed to set Telegram webhook: %s", exc)
 

@@ -1,12 +1,28 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
+import re
+import urllib.error
 import urllib.request
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+_TG_SECRET_ALLOWED_RE = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
+
+
+def normalize_webhook_secret(secret: str) -> str:
+    """Ensure webhook secret conforms to Telegram's [A-Za-z0-9_-]{1,256} rule."""
+    cleaned = secret.strip()
+    if not cleaned:
+        return ""
+    if _TG_SECRET_ALLOWED_RE.match(cleaned):
+        return cleaned
+    # Render generateValue:true may include '=', '+', or '/' which Telegram rejects with 400
+    return hashlib.sha256(cleaned.encode("utf-8")).hexdigest()
 
 
 class TelegramBotClient:
@@ -31,7 +47,10 @@ class TelegramBotClient:
 
             async with httpx.AsyncClient(timeout=self.timeout_seconds + 5.0) as client:
                 resp = await client.post(url, json=payload)
-                resp.raise_for_status()
+                if resp.is_error:
+                    raise RuntimeError(
+                        f"Telegram HTTP {resp.status_code} ({method}): {resp.text[:500]}"
+                    )
                 return resp.json()
         except ImportError:
             pass
@@ -44,8 +63,12 @@ class TelegramBotClient:
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=self.timeout_seconds + 5.0) as resp:
-                return json.loads(resp.read().decode("utf-8"))
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout_seconds + 5.0) as resp:
+                    return json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                body = exc.read().decode("utf-8", errors="replace")[:500]
+                raise RuntimeError(f"Telegram HTTP {exc.code} ({method}): {body}") from exc
 
         return await asyncio.to_thread(_blocking)
 
