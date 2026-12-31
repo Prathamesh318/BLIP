@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app.bot.group_handler import GroupBotHandler
 from app.db.repository_protocol import TrackerRepository
 from app.domain.models import LogEntry, UserProfile
 from app.parser.dates import extract_relative_date
@@ -99,16 +100,39 @@ class TrackerBotHandler:
         default_timezone: str = "Asia/Kolkata",
         default_currency: str = "INR",
         miniapp_url: str = "",
+        bot_username: str = "",
     ) -> None:
         self.repo = repo
         self.parser = parser
         self.default_timezone = default_timezone
         self.default_currency = default_currency
         self.miniapp_url = miniapp_url.strip()
+        self.group_handler = GroupBotHandler(
+            repo=repo,
+            parser=parser,
+            default_timezone=default_timezone,
+            default_currency=default_currency,
+            bot_username=bot_username,
+        )
+
+    def set_bot_username(self, username: str) -> None:
+        self.group_handler.bot_username = username.lstrip("@").strip().lower()
+
+    @staticmethod
+    def _is_group_chat(chat: dict[str, Any]) -> bool:
+        chat_type = chat.get("type")
+        if chat_type in {"group", "supergroup"}:
+            return True
+        chat_id = chat.get("id")
+        return isinstance(chat_id, int) and chat_id < 0
 
     async def handle_update(self, update: dict[str, Any]) -> BotReply | None:
         callback = update.get("callback_query")
         if isinstance(callback, dict):
+            cb_chat = (callback.get("message") or {}).get("chat") or {}
+            cb_data = callback.get("data") or ""
+            if self._is_group_chat(cb_chat) or str(cb_data).startswith(("grpundo:", "grpreset:")):
+                return await self.group_handler.handle_group_callback(callback, BotReply)
             return await self._handle_callback_query(callback)
 
         message = update.get("message")
@@ -120,6 +144,9 @@ class TrackerBotHandler:
             return None
 
         chat = message.get("chat") or {}
+        if self._is_group_chat(chat):
+            return await self.group_handler.handle_group_message(message, BotReply)
+
         from_user = message.get("from") or {}
         chat_id = chat.get("id")
         telegram_user_id = from_user.get("id") or chat_id
