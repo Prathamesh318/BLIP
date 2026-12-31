@@ -198,3 +198,17 @@ class TelegramBotClient:
         data = await self._post("getMe", {})
         result = data.get("result")
         return result if isinstance(result, dict) else {}
+
+    async def set_chat_menu_button(
+        self, web_app_url: str, label: str = "Dashboard"
+    ) -> dict[str, Any]:
+        return await self._post(
+            "setChatMenuButton",
+            {
+                "menu_button": {
+                    "type": "web_app",
+                    "text": label,
+                    "web_app": {"url": web_app_url},
+                }
+            },
+        )
