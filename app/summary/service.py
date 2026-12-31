@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
@@ -9,7 +10,10 @@ from app.db.repository_protocol import TrackerRepository
 from app.domain.models import (
     CategorySpend,
     HabitConsistency,
+    HabitGoal,
     LogEntry,
+    MonthlyHabitStat,
+    MonthlySummary,
     UserProfile,
     WeeklySummary,
 )
@@ -148,6 +152,10 @@ async def build_weekly_summary(
             habit_groups[entry.item].append(entry)
 
     habits: list[HabitConsistency] = []
+    goals_by_item: dict[str, HabitGoal] = {
+        g.item: g for g in await repo.list_habit_goals(user.id)
+    }
+
     for item_name, group in habit_groups.items():
         day_mask = [False] * 7
         total_val = 0.0
@@ -168,6 +176,9 @@ async def build_weekly_summary(
             max(unit_counts.items(), key=lambda kv: kv[1])[0] if unit_counts else None
         )
         days_active = sum(1 for hit in day_mask if hit)
+        goal_status = _evaluate_weekly_goal(
+            goals_by_item.get(item_name), days_active, total_val
+        )
         habits.append(
             HabitConsistency(
                 item=item_name,
@@ -179,6 +190,7 @@ async def build_weekly_summary(
                 unit=dominant_unit,
                 entries_count=len(group),
                 prev_days_active=len(prev_habit_days.get(item_name, set())),
+                goal_status=goal_status,
             )
         )
 
@@ -255,8 +267,212 @@ def format_weekly_summary(summary: WeeklySummary) -> str:
                 if diff != 0:
                     sign = "+" if diff > 0 else ""
                     delta = f" ({sign}{diff}d)"
+            goal_part = f" [{habit.goal_status}]" if habit.goal_status else ""
             lines.append(
-                f"• {habit.item}: {habit.days_active}/7d{vol_part} · {dots}{delta}"
+                f"• {habit.item}: {habit.days_active}/7d{vol_part} · {dots}{delta}{goal_part}"
+            )
+
+    return "\n".join(lines)
+
+
+def _evaluate_weekly_goal(
+    goal: HabitGoal | None, days_active: int, total_value: float
+) -> str | None:
+    if goal is None:
+        return None
+    if goal.period == "week":
+        target = int(round(goal.target_value))
+        mark = "✓" if days_active >= target else f"{days_active}/{target}"
+        return f"goal {target}x/wk: {mark}"
+    # Daily average target
+    avg = total_value / 7.0
+    mark = "✓" if avg >= goal.target_value else f"{format_number(avg)}/{format_number(goal.target_value)}"
+    return f"goal {format_number(goal.target_value)}/d: {mark}"
+
+
+def get_month_bounds_utc(
+    reference_utc: datetime, tz_name: str
+) -> tuple[int, int, int, datetime, datetime]:
+    if reference_utc.tzinfo is None:
+        reference_utc = reference_utc.replace(tzinfo=timezone.utc)
+    tz = safe_zoneinfo(tz_name)
+    local_d = reference_utc.astimezone(tz).date()
+    days_in_month = calendar.monthrange(local_d.year, local_d.month)[1]
+    start_local = datetime(local_d.year, local_d.month, 1, 0, 0, tzinfo=tz)
+    if local_d.month == 12:
+        end_local = datetime(local_d.year + 1, 1, 1, 0, 0, tzinfo=tz)
+    else:
+        end_local = datetime(local_d.year, local_d.month + 1, 1, 0, 0, tzinfo=tz)
+    return (
+        local_d.year,
+        local_d.month,
+        days_in_month,
+        start_local.astimezone(timezone.utc),
+        end_local.astimezone(timezone.utc),
+    )
+
+
+async def build_monthly_summary(
+    repo: TrackerRepository,
+    user: UserProfile,
+    reference_utc: datetime | None = None,
+) -> MonthlySummary:
+    if user.id is None:
+        raise ValueError("UserProfile.id must be set before building monthly summary")
+    now_utc = reference_utc or datetime.now(timezone.utc)
+    tz = safe_zoneinfo(user.timezone)
+    year, month, days_in_month, start_utc, end_utc = get_month_bounds_utc(
+        now_utc, user.timezone
+    )
+    prev_year, prev_month = (year - 1, 12) if month == 1 else (year, month - 1)
+    prev_start_utc = datetime(prev_year, prev_month, 1, 0, 0, tzinfo=tz).astimezone(
+        timezone.utc
+    )
+
+    entries = await repo.list_entries_between(user.id, start_utc, end_utc)
+    prev_entries = await repo.list_entries_between(user.id, prev_start_utc, start_utc)
+    goals_by_item: dict[str, HabitGoal] = {
+        g.item: g for g in await repo.list_habit_goals(user.id)
+    }
+
+    total_spent = Decimal("0")
+    cat_totals: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
+    cat_counts: dict[str, int] = defaultdict(int)
+    spending_dates: set[date] = set()
+    expense_count = 0
+    top_expense: LogEntry | None = None
+
+    for entry in entries:
+        if entry.kind == "expense" and entry.amount is not None:
+            expense_count += 1
+            total_spent += entry.amount
+            cat_totals[entry.category] += entry.amount
+            cat_counts[entry.category] += 1
+            spending_dates.add(entry.occurred_at.astimezone(tz).date())
+            if top_expense is None or (
+                top_expense.amount is not None and entry.amount > top_expense.amount
+            ):
+                top_expense = entry
+
+    prev_month_spent = sum(
+        (e.amount for e in prev_entries if e.kind == "expense" and e.amount is not None),
+        Decimal("0"),
+    )
+
+    categories: list[CategorySpend] = []
+    for cat, cat_sum in sorted(cat_totals.items(), key=lambda kv: kv[1], reverse=True):
+        share = float((cat_sum / total_spent) * 100) if total_spent > 0 else 0.0
+        categories.append(
+            CategorySpend(
+                category=cat,
+                total=cat_sum,
+                count=cat_counts[cat],
+                share_pct=round(share, 1),
+            )
+        )
+
+    habit_groups: dict[str, list[LogEntry]] = defaultdict(list)
+    for entry in entries:
+        if entry.kind == "habit":
+            habit_groups[entry.item].append(entry)
+
+    habits: list[MonthlyHabitStat] = []
+    weeks_in_month = days_in_month / 7.0
+    for item_name, group in habit_groups.items():
+        active_dates = {e.occurred_at.astimezone(tz).date() for e in group}
+        total_val = sum(e.value for e in group if e.value is not None)
+        unit_counts: dict[str, int] = defaultdict(int)
+        for e in group:
+            if e.unit:
+                unit_counts[e.unit] += 1
+        dominant_unit = (
+            max(unit_counts.items(), key=lambda kv: kv[1])[0] if unit_counts else None
+        )
+        goal = goals_by_item.get(item_name)
+        goal_status: str | None = None
+        if goal is not None:
+            if goal.period == "week":
+                expected = max(1, round(goal.target_value * weeks_in_month))
+                mark = "✓" if len(active_dates) >= expected else f"{len(active_dates)}/{expected}"
+                goal_status = f"monthly goal: {mark}"
+            else:
+                avg = total_val / days_in_month
+                mark = "✓" if avg >= goal.target_value else f"{format_number(avg)}/{format_number(goal.target_value)}"
+                goal_status = f"goal {format_number(goal.target_value)}/d: {mark}"
+
+        habits.append(
+            MonthlyHabitStat(
+                item=item_name,
+                category=group[0].category,
+                days_active=len(active_dates),
+                days_in_month=days_in_month,
+                total_value=total_val,
+                unit=dominant_unit,
+                entries_count=len(group),
+                goal_status=goal_status,
+            )
+        )
+
+    habits.sort(key=lambda h: (-h.days_active, -h.entries_count, h.item))
+
+    return MonthlySummary(
+        year=year,
+        month=month,
+        days_in_month=days_in_month,
+        currency=user.currency,
+        timezone=user.timezone,
+        total_spent=total_spent,
+        prev_month_spent=prev_month_spent,
+        expense_count=expense_count,
+        spending_days=len(spending_dates),
+        categories=categories,
+        top_expense=top_expense,
+        habits=habits,
+    )
+
+
+def format_monthly_summary(summary: MonthlySummary) -> str:
+    month_label = date(summary.year, summary.month, 1).strftime("%B %Y")
+    lines: list[str] = [f"Monthly Recap ({month_label})"]
+
+    if summary.expense_count == 0 and not summary.habits:
+        lines.append("")
+        lines.append("Nothing logged this month yet.")
+        return "\n".join(lines)
+
+    lines.append("")
+    spent_str = format_currency(summary.total_spent, summary.currency)
+    delta_str = ""
+    if summary.prev_month_spent > 0:
+        pct = (
+            (summary.total_spent - summary.prev_month_spent) / summary.prev_month_spent
+        ) * 100
+        sign = "+" if pct >= 0 else ""
+        delta_str = f", {sign}{pct:.0f}% vs last mo"
+    lines.append(
+        f"Spending: {spent_str} ({summary.expense_count} logs, {summary.spending_days}d{delta_str})"
+    )
+
+    for cat in summary.categories[:6]:
+        cat_amt = format_currency(cat.total, summary.currency)
+        lines.append(f"• {cat.category}: {cat_amt} ({cat.share_pct:.0f}%)")
+
+    if summary.top_expense is not None and summary.top_expense.amount is not None:
+        top_amt = format_currency(summary.top_expense.amount, summary.currency)
+        lines.append(f"Top expense: {summary.top_expense.item} {top_amt}")
+
+    lines.append("")
+    if not summary.habits:
+        lines.append("Habits: none logged this month.")
+    else:
+        lines.append("Habits:")
+        for h in summary.habits:
+            vol_part = ""
+            if h.unit and h.unit != "count":
+                vol_part = f" · {format_number(h.total_value)} {h.unit}"
+            goal_part = f" [{h.goal_status}]" if h.goal_status else ""
+            lines.append(
+                f"• {h.item}: {h.days_active}/{h.days_in_month}d{vol_part}{goal_part}"
             )
 
     return "\n".join(lines)
