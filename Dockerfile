@@ -13,4 +13,4 @@ COPY sql ./sql
 
 EXPOSE 3108
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "3108"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-3108}"]
