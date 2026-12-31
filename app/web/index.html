@@ -159,8 +159,8 @@
               <button type="button" class="sample-chip" data-sample="auto 140">auto 140</button>
               <button type="button" class="sample-chip" data-sample="gym 45m">gym 45m</button>
               <button type="button" class="sample-chip" data-sample="walk 5200">walk 5200</button>
+              <button type="button" class="sample-chip" data-sample="yesterday dinner 420">yesterday dinner 420</button>
               <button type="button" class="sample-chip" data-sample="coffee 120, read 20 pages">coffee 120, read 20p</button>
-              <button type="button" class="sample-chip" data-sample="spent 480 on dinner">spent 480 on dinner</button>
             </div>
 
             <form class="composer" id="demo-form">
@@ -273,9 +273,9 @@
             what you meant and files it cleanly under the right category.
           </p>
           <ul class="check-list">
-            <li>Automatically separates spending from habits</li>
-            <li>Converts hours, steps, pages, and currencies smoothly</li>
-            <li>Instant <strong>/undo</strong> whenever you mistype a number</li>
+            <li>Understands dates like <strong>“yesterday”</strong>, <strong>“last night”</strong>, or <strong>“monday”</strong></li>
+            <li>One-tap <strong>↩ Undo</strong> button under every logged message</li>
+            <li>Gentle alerts when you cross <strong>80%</strong> or <strong>100%</strong> of your weekly goal</li>
           </ul>
         </div>
 
@@ -309,51 +309,80 @@
         </div>
       </div>
 
-      <!-- Compact 4-Perk Bar -->
+      <!-- Complete Feature Perk Strip -->
       <div class="perks-strip">
         <div class="perk">
           <span class="perk-icon">↩️</span>
           <div>
             <strong>One-tap undo</strong>
-            <p>Fix typos right in chat with /undo.</p>
+            <p>Tap Undo right under any reply to fix typos fast.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">📅</span>
+          <div>
+            <strong>Smart dates</strong>
+            <p>Log “yesterday dinner 420” or “monday gym 45m”.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">🎯</span>
+          <div>
+            <strong>Custom habit goals</strong>
+            <p>Set targets like “gym 4x/wk” or “walk 7000/day”.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">🔔</span>
+          <div>
+            <strong>Budget heads-up</strong>
+            <p>One soft nudge when you cross 80% or 100%.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">🔁</span>
+          <div>
+            <strong>Recurring auto-logs</strong>
+            <p>Set fixed bills once—like rent on the 1st.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">🏷️</span>
+          <div>
+            <strong>Personal shorthand</strong>
+            <p>Teach Blip your own words like “canteen → food”.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">📄</span>
+          <div>
+            <strong>One-tap CSV export</strong>
+            <p>Download your full log for Excel or Sheets.</p>
           </div>
         </div>
         <div class="perk">
           <span class="perk-icon">🔒</span>
           <div>
-            <strong>Private by default</strong>
-            <p>Your history stays strictly in your chat.</p>
-          </div>
-        </div>
-        <div class="perk">
-          <span class="perk-icon">🌍</span>
-          <div>
-            <strong>Any currency</strong>
-            <p>Track in ₹, $, €, £, and more.</p>
-          </div>
-        </div>
-        <div class="perk">
-          <span class="perk-icon">🕰️</span>
-          <div>
-            <strong>Your timezone</strong>
-            <p>Sunday recaps arrive right at 8 PM local.</p>
+            <strong>Private &amp; global</strong>
+            <p>Any currency, any timezone—strictly your chat.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Sunday Recap Interactive Showcase -->
+    <!-- Weekly & Monthly Recap Showcase -->
     <section class="section wrap" id="recap">
       <div class="section-intro">
-        <span class="kicker">Sunday recap</span>
-        <h2>Clarity once a week, zero guilt daily.</h2>
-        <p>Switch between sample weeks to see how Blip adapts to your rhythm.</p>
+        <span class="kicker">Weekly &amp; monthly recaps</span>
+        <h2>Clarity on autopilot, zero guilt daily.</h2>
+        <p>Switch between sample weeks and a full monthly recap—complete with your habit goal progress.</p>
       </div>
 
-      <div class="recap-tabs" role="tablist" aria-label="Sample weeks">
+      <div class="recap-tabs" role="tablist" aria-label="Sample recaps">
         <button type="button" class="recap-tab active" data-preset="balanced" role="tab" aria-selected="true">Balanced</button>
         <button type="button" class="recap-tab" data-preset="fitness" role="tab" aria-selected="false">Active Week</button>
         <button type="button" class="recap-tab" data-preset="spend" role="tab" aria-selected="false">Big Weekend</button>
+        <button type="button" class="recap-tab" data-preset="monthly" role="tab" aria-selected="false">Monthly Recap</button>
       </div>
 
       <div class="recap-board">
@@ -403,13 +432,17 @@
 
       <div class="shortcut-pills">
         <button type="button" class="s-pill" data-copy="/today"><strong>/today</strong> Today’s snapshot</button>
-        <button type="button" class="s-pill" data-copy="/week"><strong>/week</strong> Preview Sunday recap</button>
-        <button type="button" class="s-pill" data-copy="/undo"><strong>/undo</strong> Remove last note</button>
+        <button type="button" class="s-pill" data-copy="/week"><strong>/week</strong> Sunday recap</button>
+        <button type="button" class="s-pill" data-copy="/month"><strong>/month</strong> Monthly recap</button>
+        <button type="button" class="s-pill" data-copy="/goal gym 4x/wk"><strong>/goal gym 4x/wk</strong> Habit goal</button>
+        <button type="button" class="s-pill" data-copy="/recurring rent 18000 on 1st"><strong>/recurring</strong> Auto-log bills</button>
+        <button type="button" class="s-pill" data-copy="/alias canteen -> food"><strong>/alias</strong> Custom word</button>
+        <button type="button" class="s-pill" data-copy="/export"><strong>/export</strong> Download CSV</button>
         <button type="button" class="s-pill" data-copy="/budget 5000"><strong>/budget 5000</strong> Weekly goal</button>
-        <button type="button" class="s-pill" data-copy="/currency USD"><strong>/currency USD</strong> Change currency</button>
+        <button type="button" class="s-pill" data-copy="/currency USD"><strong>/currency USD</strong> Currency</button>
         <button type="button" class="s-pill" data-copy="/tz Asia/Kolkata"><strong>/tz Asia/Kolkata</strong> Local time</button>
+        <button type="button" class="s-pill" data-copy="/undo"><strong>/undo</strong> Remove last note</button>
         <button type="button" class="s-pill" data-copy="/digest off"><strong>/digest off</strong> Pause Sundays</button>
-        <button type="button" class="s-pill" data-copy="/help"><strong>/help</strong> Quick tips</button>
       </div>
     </section>
 
@@ -450,7 +483,15 @@
           </details>
           <details class="faq-card">
             <summary>How do I fix a typo or wrong amount?</summary>
-            <p>Send <strong>/undo</strong> to erase the last note immediately, or send <strong>/today</strong> to see everything you logged today and remove any item.</p>
+            <p>Tap the <strong>↩ Undo</strong> button right under any reply to remove it instantly. You can also send <strong>/undo</strong> or check <strong>/today</strong> anytime.</p>
+          </details>
+          <details class="faq-card">
+            <summary>Can Blip log recurring bills like rent automatically?</summary>
+            <p>Yes! Set it once—for example, <strong>/recurring rent 18000 on 1st</strong> or <strong>/recurring spotify 119 monthly</strong>—and Blip logs it automatically and lets you know.</p>
+          </details>
+          <details class="faq-card">
+            <summary>Can I export my spending and habits to a spreadsheet?</summary>
+            <p>Send <strong>/export</strong> anytime and Blip sends a clean spreadsheet file right inside Telegram that opens directly in Excel or Google Sheets.</p>
           </details>
           <details class="faq-card">
             <summary>Can I pause the Sunday summary?</summary>
