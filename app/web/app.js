@@ -26,8 +26,8 @@
         { name: "groceries", amt: "₹480", pct: 19, color: "#16b87a" },
       ],
       habits: [
-        { name: "gym", meta: "4/7d · 180 min", mask: [1, 0, 1, 0, 1, 1, 0] },
-        { name: "walk", meta: "5/7d · 28,400 steps", mask: [1, 1, 0, 1, 1, 1, 0] },
+        { name: "gym", meta: "4/7d · 180 min", goal: "goal 4x/wk: ✓", goalHit: true, mask: [1, 0, 1, 0, 1, 1, 0] },
+        { name: "walk", meta: "5/7d · 28,400 steps", goal: "goal 7k/d: 4.1k", goalHit: false, mask: [1, 1, 0, 1, 1, 1, 0] },
         { name: "read", meta: "4/7d · 85 pages", mask: [1, 0, 1, 1, 0, 0, 1] },
       ],
       raw: [
@@ -41,8 +41,8 @@
         "Top expense: zomato ₹420",
         "",
         "Habits (Mon → Sun):",
-        "• gym: 4/7d · 180 min · ● ○ ● ○ ● ● ○ (+1d)",
-        "• walk: 5/7d · 28,400 steps · ● ● ○ ● ● ● ○",
+        "• gym: 4/7d · 180 min · ● ○ ● ○ ● ● ○ (+1d) [goal 4x/wk: ✓]",
+        "• walk: 5/7d · 28,400 steps · ● ● ○ ● ● ● ○ [goal 7,000/d: 4,057/7,000]",
         "• read: 4/7d · 85 pages · ● ○ ● ● ○ ○ ●",
       ].join("\n"),
     },
@@ -112,6 +112,41 @@
         "• meditate: 3/7d · 35 min · ● ● ○ ○ ○ ○ ●",
       ].join("\n"),
     },
+    monthly: {
+      dates: "December 2026",
+      total: "₹28,460",
+      delta: "-8% vs Nov",
+      deltaUp: false,
+      budgetLabel: "Recurring + daily logs included",
+      budgetPct: 72,
+      over: false,
+      categories: [
+        { name: "bills", amt: "₹18,999", pct: 67, color: "#5b5fef" },
+        { name: "food", amt: "₹5,180", pct: 18, color: "#ff7a59" },
+        { name: "transport", amt: "₹2,480", pct: 9, color: "#f2a900" },
+        { name: "groceries", amt: "₹1,801", pct: 6, color: "#16b87a" },
+      ],
+      habits: [
+        { name: "gym", meta: "18/31d · 810 min", goal: "monthly goal: ✓", goalHit: true },
+        { name: "walk", meta: "24/31d · 192,400 steps", goal: "goal 6.2k/d", goalHit: false },
+        { name: "read", meta: "15/31d · 310 pages" },
+      ],
+      raw: [
+        "Monthly Recap (December 2026)",
+        "",
+        "Spending: ₹28,460 (42 logs, 23d, -8% vs last mo)",
+        "• bills: ₹18,999 (67%)",
+        "• food: ₹5,180 (18%)",
+        "• transport: ₹2,480 (9%)",
+        "• groceries: ₹1,801 (6%)",
+        "Top expense: rent ₹18,000",
+        "",
+        "Habits:",
+        "• gym: 18/31d · 810 min [monthly goal: ✓]",
+        "• walk: 24/31d · 192,400 steps [goal 7,000/d: 6,206/7,000]",
+        "• read: 15/31d · 310 pages",
+      ].join("\n"),
+    },
   };
 
   function showToast(msg) {
@@ -158,12 +193,14 @@
     }
   }
 
-  function appendMsg(text, kind, tags = []) {
+  function appendMsg(text, kind, tags = [], undoInfo = null) {
     const feed = document.getElementById("chat-feed");
     if (!feed) return;
     const div = document.createElement("div");
     div.className = `msg ${kind === "user" ? "msg-user" : "msg-bot"}`;
-    div.textContent = text;
+    const bodySpan = document.createElement("span");
+    bodySpan.textContent = text;
+    div.appendChild(bodySpan);
 
     if (tags.length > 0) {
       const wrap = document.createElement("div");
@@ -175,6 +212,25 @@
         wrap.appendChild(span);
       });
       div.appendChild(wrap);
+    }
+
+    if (undoInfo) {
+      const actions = document.createElement("div");
+      actions.className = "msg-actions";
+      const undoBtn = document.createElement("button");
+      undoBtn.type = "button";
+      undoBtn.className = "msg-btn";
+      undoBtn.textContent = "↩ Undo";
+      undoBtn.addEventListener("click", () => {
+        state.sessionSpent = Math.max(0, state.sessionSpent - undoInfo.spent);
+        state.sessionHabits = Math.max(0, state.sessionHabits - undoInfo.habits);
+        bodySpan.textContent = `Removed: ${undoInfo.summary}`;
+        actions.remove();
+        updateLivePane("Undone in one tap!");
+        showToast("Undone!");
+      });
+      actions.appendChild(undoBtn);
+      div.appendChild(actions);
     }
 
     feed.appendChild(div);
@@ -252,12 +308,14 @@
     if (sendBtn) sendBtn.disabled = true;
 
     try {
+      const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
       const resp = await fetch("/api/v1/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           text,
           default_currency: state.currency,
+          timezone: browserTz,
         }),
       });
       if (!resp.ok) throw new Error("request failed");
@@ -265,24 +323,30 @@
 
       if (!data.entries || data.entries.length === 0) {
         appendMsg(
-          'Didn’t catch a habit or expense there—try "auto 140", "gym 45m", or "walk 5200".',
+          'Didn’t catch a habit or expense there—try "auto 140", "gym 45m", or "yesterday dinner 420".',
           "bot"
         );
         updateLivePane("Hmm, try adding a number or habit name!");
         return;
       }
 
+      let addedSpent = 0;
+      let addedHabits = 0;
+      const dateTag = data.date_label ? ` (${data.date_label})` : "";
       const lines = data.entries.map((e) => {
         state.categories.add(e.category);
         if (e.kind === "expense") {
           const cur = e.currency || state.currency;
-          state.sessionSpent += Number(e.amount || 0);
-          return `Logged: ${e.item} · ${formatMoney(e.amount, cur)}`;
+          const amt = Number(e.amount || 0);
+          state.sessionSpent += amt;
+          addedSpent += amt;
+          return `Logged${dateTag}: ${e.item} · ${formatMoney(e.amount, cur)}`;
         }
         state.sessionHabits += 1;
+        addedHabits += 1;
         const val =
           e.unit && e.unit !== "count" ? `${Number(e.value).toLocaleString()} ${e.unit}` : "done";
-        return `Logged: ${e.item} · ${val}`;
+        return `Logged${dateTag}: ${e.item} · ${val}`;
       });
 
       const tags = [];
@@ -293,6 +357,9 @@
           tags.push({ cls: "pill-cat", label: e.category });
         }
       });
+      if (data.date_label) {
+        tags.push({ cls: "pill-cat", label: data.date_label });
+      }
       tags.push({
         cls: data.used_llm ? "pill-ai" : "pill-instant",
         label: data.used_llm ? "✨ AI understood" : "Instant match",
@@ -302,10 +369,17 @@
         lines.push(`Skipped: ${data.unparsed_segments.join(", ")}`);
       }
 
-      appendMsg(lines.join("\n"), "bot", tags);
+      const undoInfo = {
+        spent: addedSpent,
+        habits: addedHabits,
+        summary: data.entries.map((e) => e.item).join(", "),
+      };
+      appendMsg(lines.join("\n"), "bot", tags, undoInfo);
       const caption = data.used_llm
         ? "Nice—AI understood that naturally!"
-        : `Got ${data.entries.length === 1 ? "it" : `all ${data.entries.length}`} in a snap!`;
+        : data.date_label
+          ? `Filed under ${data.date_label}—streaks saved!`
+          : `Got ${data.entries.length === 1 ? "it" : `all ${data.entries.length}`} in a snap!`;
       updateLivePane(caption);
     } catch {
       appendMsg("Could not preview that note right now—please try again.", "bot");
@@ -349,10 +423,15 @@
     preset.habits.forEach((h) => {
       const row = document.createElement("div");
       row.className = "habit-row";
-      const dots = h.mask.map((hit) => `<span class="${hit ? "on" : ""}"></span>`).join("");
+      const goalHtml = h.goal
+        ? `<span class="goal-chip ${h.goalHit ? "" : "progress"}">${h.goal}</span>`
+        : "";
+      const dotsHtml = h.mask
+        ? `<div class="habit-dots">${h.mask.map((hit) => `<span class="${hit ? "on" : ""}"></span>`).join("")}</div>`
+        : "";
       row.innerHTML = `
-        <div><strong>${h.name}</strong><span class="h-meta">${h.meta}</span></div>
-        <div class="habit-dots">${dots}</div>
+        <div><strong>${h.name}</strong><span class="h-meta">${h.meta}</span>${goalHtml}</div>
+        ${dotsHtml}
       `;
       habitWrap.appendChild(row);
     });
