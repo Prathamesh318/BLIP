@@ -401,6 +401,50 @@ class SQLiteRepository:
             self._conn.commit()
             return entry
 
+    async def update_entry(
+        self,
+        user_id: int,
+        entry_id: int,
+        *,
+        item: str | None = None,
+        category: str | None = None,
+        amount: Decimal | None | Any = _UNSET,
+        value: float | None | Any = _UNSET,
+    ) -> LogEntry | None:
+        async with self._lock:
+            existing = self._conn.execute(
+                "SELECT * FROM log_entries WHERE user_id = ? AND id = ?",
+                (user_id, entry_id),
+            ).fetchone()
+            if existing is None:
+                return None
+            updates: list[str] = []
+            params: list[Any] = []
+            if item is not None:
+                updates.append("item = ?")
+                params.append(item.strip().lower()[:64])
+            if category is not None:
+                updates.append("category = ?")
+                params.append(category.strip().lower()[:32])
+            if amount is not _UNSET:
+                updates.append("amount = ?")
+                params.append(str(amount) if amount is not None else None)
+            if value is not _UNSET:
+                updates.append("value = ?")
+                params.append(value)
+            if updates:
+                params.extend([user_id, entry_id])
+                self._conn.execute(
+                    f"UPDATE log_entries SET {', '.join(updates)} WHERE user_id = ? AND id = ?",
+                    params,
+                )
+                self._conn.commit()
+            row = self._conn.execute(
+                "SELECT * FROM log_entries WHERE user_id = ? AND id = ?",
+                (user_id, entry_id),
+            ).fetchone()
+            return _row_to_entry(row)
+
     async def has_summary_delivery(self, user_id: int, week_start: date) -> bool:
         async with self._lock:
             row = self._conn.execute(
