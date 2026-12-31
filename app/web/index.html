@@ -47,9 +47,9 @@
 
       <nav class="nav-links" aria-label="Primary navigation">
         <a href="#demo">Demo</a>
-        <a href="#how">How it works</a>
-        <a href="#ai">AI Smarts</a>
-        <a href="#recap">Sunday recap</a>
+        <a href="#miniapp">Mini App</a>
+        <a href="#ask">Ask AI</a>
+        <a href="#recap">Recaps</a>
         <a href="#faq">FAQ</a>
       </nav>
 
@@ -68,9 +68,9 @@
 
     <div class="mobile-drawer" id="mobile-drawer" hidden>
       <a href="#demo">Demo</a>
-      <a href="#how">How it works</a>
-      <a href="#ai">AI Smarts</a>
-      <a href="#recap">Sunday recap</a>
+      <a href="#miniapp">Mini App</a>
+      <a href="#ask">Ask AI</a>
+      <a href="#recap">Recaps</a>
       <a href="#faq">FAQ</a>
       <a href="https://telegram.org/" target="_blank" rel="noopener" class="btn-nav drawer-cta js-tg-link">
         Open Telegram →
@@ -261,6 +261,202 @@
       </div>
     </section>
 
+    <!-- Telegram Mini App Snapshots -->
+    <section class="section wrap" id="miniapp">
+      <div class="section-intro">
+        <span class="kicker">New · Personal Mini App</span>
+        <h2>Your visual dashboard, right inside Telegram.</h2>
+        <p>Tap <strong>Dashboard</strong> next to the chat box to open your private spending chart, 30-day habit heatmap, editable log table, and goals—no separate login needed.</p>
+      </div>
+
+      <div class="shots-stage">
+        <!-- Snapshot 1: Overview (Donut + 30-day Heatmap) -->
+        <figure class="phone-shot shot-left">
+          <div class="shot-notch" aria-hidden="true"></div>
+          <div class="shot-screen">
+            <div class="shot-head">
+              <div>
+                <div class="shot-greet">Hey, Meera</div>
+                <div class="shot-sub">December 2026</div>
+              </div>
+              <span class="shot-seg">Month · Week</span>
+            </div>
+
+            <div class="shot-card">
+              <div class="shot-k">Total spending</div>
+              <div class="shot-big-row">
+                <strong>₹28,460</strong>
+                <span class="shot-delta">-8%</span>
+              </div>
+              <div class="shot-sub">42 expenses · 23 active days</div>
+            </div>
+
+            <div class="shot-card">
+              <div class="shot-title">Spending breakdown</div>
+              <div class="shot-donut-row">
+                <svg viewBox="0 0 100 100" class="shot-donut" aria-hidden="true">
+                  <circle cx="50" cy="50" r="36" fill="none" stroke="#5B5FEF" stroke-width="14" stroke-dasharray="151 226" stroke-dashoffset="0"/>
+                  <circle cx="50" cy="50" r="36" fill="none" stroke="#FF7A59" stroke-width="14" stroke-dasharray="41 226" stroke-dashoffset="-151"/>
+                  <circle cx="50" cy="50" r="36" fill="none" stroke="#F2A900" stroke-width="14" stroke-dasharray="20 226" stroke-dashoffset="-192"/>
+                  <circle cx="50" cy="50" r="36" fill="none" stroke="#16B87A" stroke-width="14" stroke-dasharray="14 226" stroke-dashoffset="-212"/>
+                </svg>
+                <div class="shot-legend">
+                  <div><i style="background:#5B5FEF"></i>Bills <span>67%</span></div>
+                  <div><i style="background:#FF7A59"></i>Food <span>18%</span></div>
+                  <div><i style="background:#F2A900"></i>Transport <span>9%</span></div>
+                  <div><i style="background:#16B87A"></i>Groceries <span>6%</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="shot-card">
+              <div class="shot-title">30-day habit heatmap</div>
+              <div class="shot-heat" aria-hidden="true">
+                <b class="l2"></b><b class="l1"></b><b class="l0"></b><b class="l3"></b><b class="l2"></b><b class="l1"></b><b class="l2"></b><b class="l3"></b><b class="l0"></b><b class="l2"></b>
+                <b class="l1"></b><b class="l2"></b><b class="l3"></b><b class="l2"></b><b class="l0"></b><b class="l2"></b><b class="l3"></b><b class="l1"></b><b class="l2"></b><b class="l3"></b>
+                <b class="l2"></b><b class="l0"></b><b class="l2"></b><b class="l3"></b><b class="l2"></b><b class="l1"></b><b class="l3"></b><b class="l2"></b><b class="l2"></b><b class="l3 sel"></b>
+              </div>
+              <div class="shot-day">Today · gym, walk · ₹420</div>
+            </div>
+          </div>
+          <figcaption>Overview · Donut chart &amp; 30-day heatmap</figcaption>
+        </figure>
+
+        <!-- Snapshot 2: Editable Logs (Center Elevated) -->
+        <figure class="phone-shot shot-center">
+          <div class="shot-notch" aria-hidden="true"></div>
+          <div class="shot-screen">
+            <div class="shot-head">
+              <div>
+                <div class="shot-greet">Editable logs</div>
+                <div class="shot-sub">Filter, edit, or quick-add</div>
+              </div>
+              <span class="shot-pill-live">Private</span>
+            </div>
+
+            <div class="shot-card shot-quick">
+              <span>auto 140, gym 45m</span>
+              <b>Add</b>
+            </div>
+
+            <div class="shot-filters">
+              <span class="on">All</span>
+              <span>Expenses</span>
+              <span>Habits</span>
+              <span class="srch">Search…</span>
+            </div>
+
+            <div class="shot-logs">
+              <div class="shot-log">
+                <div><strong>Auto</strong><small>transport · 31 Dec</small></div>
+                <div class="shot-log-r"><em class="exp">₹140</em><i>✎</i><i>✕</i></div>
+              </div>
+              <div class="shot-log">
+                <div><strong>Gym</strong><small>fitness · 31 Dec</small></div>
+                <div class="shot-log-r"><em class="hab">45 min</em><i>✎</i><i>✕</i></div>
+              </div>
+              <div class="shot-log">
+                <div><strong>Dinner</strong><small>food · 30 Dec</small></div>
+                <div class="shot-log-r"><em class="exp">₹420</em><i>✎</i><i>✕</i></div>
+              </div>
+              <div class="shot-log">
+                <div><strong>Walk</strong><small>fitness · 30 Dec</small></div>
+                <div class="shot-log-r"><em class="hab">6,400 steps</em><i>✎</i><i>✕</i></div>
+              </div>
+              <div class="shot-log">
+                <div><strong>Rent</strong><small>bills · 01 Dec</small></div>
+                <div class="shot-log-r"><em class="exp">₹18,000</em><i>✎</i><i>✕</i></div>
+              </div>
+            </div>
+
+            <div class="shot-tabbar" aria-hidden="true">
+              <span>📊 Overview</span>
+              <span class="on">📝 Logs</span>
+              <span>🎯 Goals</span>
+            </div>
+          </div>
+          <figcaption>Logs · Edit amounts &amp; categories anytime</figcaption>
+        </figure>
+
+        <!-- Snapshot 3: Goals & Recurring -->
+        <figure class="phone-shot shot-right">
+          <div class="shot-notch" aria-hidden="true"></div>
+          <div class="shot-screen">
+            <div class="shot-head">
+              <div>
+                <div class="shot-greet">Goals &amp; bills</div>
+                <div class="shot-sub">Stay effortlessly on track</div>
+              </div>
+            </div>
+
+            <div class="shot-card">
+              <div class="shot-title">Habit goals</div>
+              <div class="shot-goal">
+                <div class="shot-goal-top"><strong>Gym</strong><span>4/4 days ✓</span></div>
+                <div class="shot-bar"><i class="hit" style="width:100%"></i></div>
+              </div>
+              <div class="shot-goal">
+                <div class="shot-goal-top"><strong>Walk</strong><span>5.9k / 7k avg</span></div>
+                <div class="shot-bar"><i style="width:84%"></i></div>
+              </div>
+              <div class="shot-goal">
+                <div class="shot-goal-top"><strong>Read</strong><span>3/5 days</span></div>
+                <div class="shot-bar"><i style="width:60%"></i></div>
+              </div>
+            </div>
+
+            <div class="shot-card">
+              <div class="shot-title">Recurring auto-logs</div>
+              <div class="shot-rec">Rent · ₹18,000 <span>1st monthly</span></div>
+              <div class="shot-rec">Spotify · ₹119 <span>monthly</span></div>
+              <div class="shot-rec">Gym · 45 min <span>daily</span></div>
+            </div>
+          </div>
+          <figcaption>Goals · Progress bars &amp; recurring bills</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- New: Ask Your Data in Plain English -->
+    <section class="section wrap" id="ask">
+      <div class="spotlight ask-spotlight">
+        <div class="spotlight-copy">
+          <span class="kicker">New · Plain-English Q&amp;A</span>
+          <h2>Ask your data anything right in chat.</h2>
+          <p>
+            No digging through menus or exporting spreadsheets just to check a number.
+            Text Blip a normal question in Telegram and get your answer in a second.
+          </p>
+          <ul class="check-list">
+            <li>Total spending by category, week, or month</li>
+            <li>Recent expenses or habit logs on demand</li>
+            <li>Habit day counts, totals, and month-over-month comparisons</li>
+          </ul>
+        </div>
+
+        <div class="spotlight-visual">
+          <div class="qa-card">
+            <div class="qa-pair">
+              <div class="qa-q">how much did I spend on food this month?</div>
+              <div class="qa-a">You spent <strong>₹5,180</strong> on food this month (14 logs).</div>
+            </div>
+            <div class="qa-pair">
+              <div class="qa-q">last 5 expenses</div>
+              <div class="qa-a">• 31 Dec · auto ₹140 (transport)<br>• 30 Dec · dinner ₹420 (food)<br>• 29 Dec · coffee ₹120 (food)</div>
+            </div>
+            <div class="qa-pair">
+              <div class="qa-q">how many days did I go to the gym this week?</div>
+              <div class="qa-a">You logged <strong>gym</strong> on <strong>4 days</strong> this week (180 min total) — 4 session(s).</div>
+            </div>
+            <div class="qa-pair">
+              <div class="qa-q">biggest expense this month</div>
+              <div class="qa-a">Biggest expense this month: <strong>rent · ₹18,000</strong> (bills, Tue, 01 Dec).</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- AI Smarts Alternating Spotlight -->
     <section class="section wrap" id="ai">
       <div class="spotlight">
@@ -431,6 +627,7 @@
       </div>
 
       <div class="shortcut-pills">
+        <button type="button" class="s-pill" data-copy="/dashboard"><strong>/dashboard</strong> Visual Mini App</button>
         <button type="button" class="s-pill" data-copy="/today"><strong>/today</strong> Today’s snapshot</button>
         <button type="button" class="s-pill" data-copy="/week"><strong>/week</strong> Sunday recap</button>
         <button type="button" class="s-pill" data-copy="/month"><strong>/month</strong> Monthly recap</button>
@@ -480,6 +677,14 @@
           <details class="faq-card">
             <summary>Can I share Blip with friends or family?</summary>
             <p>Yes—just send them the Telegram link. Everyone gets their own private log, currency, timezone, weekly budget, and Sunday recap.</p>
+          </details>
+          <details class="faq-card">
+            <summary>How do I open my visual dashboard inside Telegram?</summary>
+            <p>Tap the <strong>Dashboard</strong> button next to the message bar inside your chat with Blip—or simply send <strong>/dashboard</strong>. It signs you in automatically with no password required.</p>
+          </details>
+          <details class="faq-card">
+            <summary>Can I ask Blip questions in plain English?</summary>
+            <p>Yes! Ask things like <em>“how much did I spend on food this month?”</em>, <em>“last 5 expenses”</em>, <em>“biggest expense this month”</em>, or <em>“how many days did I go to the gym this week?”</em> directly in chat.</p>
           </details>
           <details class="faq-card">
             <summary>How do I fix a typo or wrong amount?</summary>
@@ -551,9 +756,9 @@
         <div class="footer-col">
           <h4>Explore</h4>
           <a href="#demo">Live demo</a>
-          <a href="#how">How it works</a>
-          <a href="#ai">AI smarts</a>
-          <a href="#recap">Sunday recap</a>
+          <a href="#miniapp">Mini App</a>
+          <a href="#ask">Ask AI</a>
+          <a href="#recap">Recaps</a>
         </div>
 
         <div class="footer-col">
