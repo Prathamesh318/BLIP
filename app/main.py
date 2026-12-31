@@ -22,6 +22,7 @@ from app.db.repository_protocol import TrackerRepository
 from app.db.sqlite_repo import SQLiteRepository
 from app.parser.hybrid import HybridParser
 from app.parser.llm import LLMFallbackParser, LLMParserConfig
+from app.scheduler.nudge_job import run_daily_nudge_dispatch
 from app.scheduler.recurring_job import run_recurring_dispatch
 from app.scheduler.sunday_job import run_sunday_summary_dispatch
 
@@ -40,6 +41,11 @@ async def _sunday_scheduler_loop(
                 )
                 if rec_sent:
                     logger.info("Auto-logged %d recurring entries", rec_sent)
+                nudge_sent = await run_daily_nudge_dispatch(
+                    app.state.repo, tg_client.send_message
+                )
+                if nudge_sent:
+                    logger.info("Sent %d evening nudges", nudge_sent)
                 sent = await run_sunday_summary_dispatch(
                     app.state.repo, tg_client.send_message
                 )
