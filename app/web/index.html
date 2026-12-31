@@ -56,6 +56,7 @@
         <a href="#demo">Demo</a>
         <a href="#miniapp">Mini App</a>
         <a href="#ask">Ask AI</a>
+        <a href="#groups">Groups</a>
         <a href="#recap">Recaps</a>
         <a href="#faq">FAQ</a>
       </nav>
@@ -78,6 +79,7 @@
       <a href="#demo">Demo</a>
       <a href="#miniapp">Mini App</a>
       <a href="#ask">Ask AI</a>
+      <a href="#groups">Groups</a>
       <a href="#recap">Recaps</a>
       <a href="#faq">FAQ</a>
       <a href="https://telegram.org/" target="_blank" rel="noopener" class="btn-nav drawer-cta js-tg-link">
@@ -91,7 +93,7 @@
     <section class="hero wrap">
       <div class="hero-badge">
         <span class="badge-spark" aria-hidden="true">✦</span>
-        <span>AI-powered habit &amp; expense buddy on Telegram</span>
+        <span>AI-powered habit, expense &amp; group buddy on Telegram</span>
       </div>
 
       <h1 class="hero-heading">
@@ -477,6 +479,71 @@
       </div>
     </section>
 
+    <!-- New: Group Mode (Splits & Weekly Habit Leaderboard) -->
+    <section class="section wrap" id="groups">
+      <div class="spotlight group-spotlight">
+        <div class="spotlight-visual">
+          <div class="group-stack">
+            <div class="group-card">
+              <div class="group-card-head">
+                <div>
+                  <span class="group-kicker">Group Split</span>
+                  <strong>Goa Trip</strong>
+                </div>
+                <span class="group-badge">3 members</span>
+              </div>
+              <div class="group-total">₹1,800 <span>· ₹600/person</span></div>
+              <div class="group-balances">
+                <div class="gb-row"><span>Asha paid</span><strong>₹1,200</strong><em class="pos">+₹600</em></div>
+                <div class="gb-row"><span>Rohan paid</span><strong>₹600</strong><em class="neu">settled</em></div>
+                <div class="gb-row"><span>Meera paid</span><strong>₹0</strong><em class="neg">-₹600</em></div>
+              </div>
+              <div class="group-settle">
+                <span class="gs-label">Settle up</span>
+                <strong>Meera → Asha: ₹600</strong>
+              </div>
+            </div>
+
+            <div class="group-card">
+              <div class="group-card-head">
+                <div>
+                  <span class="group-kicker">Habit Leaderboard</span>
+                  <strong>This week · Mon → Sun</strong>
+                </div>
+                <span class="group-badge mint">Live</span>
+              </div>
+              <div class="group-board">
+                <div class="gbd-row"><span class="medal">🥇</span><strong>Asha</strong><span class="gbd-meta">5/7d · 5 logs</span></div>
+                <div class="gbd-row"><span class="medal">🥈</span><strong>Rohan</strong><span class="gbd-meta">4/7d · 6 logs</span></div>
+                <div class="gbd-row"><span class="medal">🥉</span><strong>Meera</strong><span class="gbd-meta">3/7d · 3 logs</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="spotlight-copy">
+          <span class="kicker">New · Group Mode</span>
+          <h2>Split trip bills and chase streaks together.</h2>
+          <p>
+            Add Blip to any Telegram group with roommates, friends, or travel buddies. Log shared
+            expenses with <strong>/log</strong> or by mentioning Blip—no spreadsheets or manual math.
+          </p>
+          <ul class="check-list">
+            <li>Minimum-transfer settlements via <strong>/split</strong> so everyone settles in fewer payments</li>
+            <li>Weekly habit leaderboards via <strong>/leaderboard</strong> for friendly accountability</li>
+            <li>Ignores normal group chat and keeps your personal DM logs completely separate</li>
+            <li>Owner-only <strong>↩ Undo</strong> and <strong>/resetgroup</strong> when a new trip starts</li>
+          </ul>
+          <div class="group-pill-row">
+            <span>/join</span>
+            <span>/log dinner 1200</span>
+            <span>/split</span>
+            <span>/leaderboard</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- AI Smarts Alternating Spotlight -->
     <section class="section wrap" id="ai">
       <div class="spotlight">
@@ -578,6 +645,34 @@
           </div>
         </div>
         <div class="perk">
+          <span class="perk-icon">🔥</span>
+          <div>
+            <strong>Habit streaks</strong>
+            <p>See active multi-day streaks right inside /today.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">🌙</span>
+          <div>
+            <strong>Gentle evening nudge</strong>
+            <p>Soft 9 PM check-in—only when nothing is logged.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">✨</span>
+          <div>
+            <strong>One-tap category fix</strong>
+            <p>Re-tag an expense and save it as a shortcut in one tap.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">🗑️</span>
+          <div>
+            <strong>Delete data anytime</strong>
+            <p>Erase your account and every log with /deletedata.</p>
+          </div>
+        </div>
+        <div class="perk">
           <span class="perk-icon">🔒</span>
           <div>
             <strong>Private &amp; global</strong>
@@ -668,7 +763,12 @@
         <button type="button" class="s-pill" data-copy="/tz Asia/Kolkata"><strong>/tz Asia/Kolkata</strong> Local
           time</button>
         <button type="button" class="s-pill" data-copy="/undo"><strong>/undo</strong> Remove last note</button>
+        <button type="button" class="s-pill" data-copy="/nudge 21"><strong>/nudge 21</strong> Evening reminder</button>
+        <button type="button" class="s-pill" data-copy="/join"><strong>/join</strong> Join group split</button>
+        <button type="button" class="s-pill" data-copy="/split"><strong>/split</strong> Settle group bills</button>
+        <button type="button" class="s-pill" data-copy="/leaderboard"><strong>/leaderboard</strong> Group streaks</button>
         <button type="button" class="s-pill" data-copy="/digest off"><strong>/digest off</strong> Pause Sundays</button>
+        <button type="button" class="s-pill" data-copy="/deletedata"><strong>/deletedata</strong> Erase all logs</button>
       </div>
     </section>
 
@@ -743,10 +843,18 @@
               to bring it back. Use <strong>/tz</strong> to keep it synced to your local time.</p>
           </details>
           <details class="faq-card">
+            <summary>Can I use Blip inside a Telegram group chat?</summary>
+            <p>Yes! Add Blip to your group and use <strong>/join</strong>, <strong>/log dinner 1200</strong> (or mention
+              Blip), <strong>/split</strong> for minimum-transfer settlements, and <strong>/leaderboard</strong> for
+              weekly habit rankings. Blip ignores unrelated chatter and keeps group logs completely separate from your
+              private DM data.</p>
+          </details>
+          <details class="faq-card">
             <summary>How is my data stored and kept private?</summary>
             <p>Your logs are stored securely in the cloud solely to power your summaries, charts, goals, and CSV exports.
               Each account is isolated—never sold, never used for ads, and never visible to other users. You can delete
-              individual entries or export your data anytime.</p>
+              individual entries, export your data, or permanently erase everything anytime with
+              <strong>/deletedata</strong>.</p>
           </details>
         </div>
       </div>
@@ -803,6 +911,7 @@
           <a href="#demo">Live demo</a>
           <a href="#miniapp">Mini App</a>
           <a href="#ask">Ask AI</a>
+          <a href="#groups">Groups</a>
           <a href="#recap">Recaps</a>
         </div>
 
