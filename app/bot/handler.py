@@ -11,6 +11,7 @@ from app.db.repository_protocol import TrackerRepository
 from app.domain.models import LogEntry, UserProfile
 from app.parser.dates import extract_relative_date
 from app.parser.hybrid import HybridParser
+from app.query.service import answer_natural_query
 from app.scheduler.recurring_job import format_recurring_rule, parse_recurring_spec
 from app.summary.export import build_entries_csv
 from app.summary.service import (
@@ -43,9 +44,10 @@ HELP_TEXT = """Blip — just text what happened:
 • gym 45m
 • walk 5200
 • yesterday dinner 420
-• coffee 120, read 20 pages
+• how much did I spend on food this month?
 
 Commands:
+/dashboard — open your visual Mini App dashboard
 /today — today's spending & habits
 /week — this week's summary preview
 /month — monthly spending & habits recap
@@ -82,11 +84,13 @@ class TrackerBotHandler:
         parser: HybridParser,
         default_timezone: str = "Asia/Kolkata",
         default_currency: str = "INR",
+        miniapp_url: str = "",
     ) -> None:
         self.repo = repo
         self.parser = parser
         self.default_timezone = default_timezone
         self.default_currency = default_currency
+        self.miniapp_url = miniapp_url.strip()
 
     async def handle_update(self, update: dict[str, Any]) -> BotReply | None:
         callback = update.get("callback_query")
@@ -206,6 +210,27 @@ class TrackerBotHandler:
 
         if cmd in {"/start", "/help"}:
             return BotReply(chat_id=chat_id, text=HELP_TEXT)
+
+        if cmd in {"/dashboard", "/app"}:
+            if not self.miniapp_url:
+                return BotReply(
+                    chat_id=chat_id,
+                    text="Visual dashboard isn't enabled on this local URL yet (requires an HTTPS URL).",
+                )
+            return BotReply(
+                chat_id=chat_id,
+                text="Open your private Blip dashboard for charts, your 30-day heatmap, log editor, and goals:",
+                reply_markup={
+                    "inline_keyboard": [
+                        [
+                            {
+                                "text": "📊 Open Dashboard",
+                                "web_app": {"url": self.miniapp_url},
+                            }
+                        ]
+                    ]
+                },
+            )
 
         if cmd == "/today":
             local_today, start_utc, end_utc = get_day_bounds_utc(now_utc, user.timezone)
@@ -345,6 +370,11 @@ class TrackerBotHandler:
         self, user: UserProfile, chat_id: int, text: str, reference_utc: datetime
     ) -> BotReply:
         assert user.id is not None
+
+        # Answer plain-English questions about logged data before attempting to log
+        query_answer = await answer_natural_query(self.repo, user, text, reference_utc)
+        if query_answer is not None:
+            return BotReply(chat_id=chat_id, text=query_answer)
 
         # Check for retroactive date phrases (e.g. "yesterday auto 180", "gym 45m mon")
         date_info = extract_relative_date(text, reference_utc, user.timezone)
