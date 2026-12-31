@@ -8,6 +8,8 @@ from typing import Any
 
 from app.db.repository_protocol import _UNSET
 from app.domain.models import (
+    GroupEntry,
+    GroupMember,
     HabitGoal,
     LogEntry,
     RecurringRule,
@@ -101,6 +103,36 @@ CREATE TABLE IF NOT EXISTS user_aliases (
     created_at TEXT NOT NULL,
     UNIQUE(user_id, alias_key)
 );
+
+CREATE TABLE IF NOT EXISTS group_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_chat_id INTEGER NOT NULL,
+    telegram_user_id INTEGER NOT NULL,
+    display_name TEXT NOT NULL,
+    joined_at TEXT NOT NULL,
+    UNIQUE(group_chat_id, telegram_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS group_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_chat_id INTEGER NOT NULL,
+    group_title TEXT,
+    paid_by_tg_id INTEGER NOT NULL,
+    paid_by_name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    raw_text TEXT NOT NULL,
+    item TEXT NOT NULL,
+    category TEXT NOT NULL,
+    amount TEXT,
+    currency TEXT NOT NULL DEFAULT 'INR',
+    value REAL,
+    unit TEXT,
+    occurred_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ix_group_entries_chat_occurred
+    ON group_entries(group_chat_id, occurred_at);
 """
 
 
@@ -193,6 +225,36 @@ def _row_to_alias(row: sqlite3.Row) -> UserAlias:
         user_id=row["user_id"],
         alias_key=row["alias_key"],
         category=row["category"],
+        created_at=_iso_to_dt(row["created_at"]),
+    )
+
+
+def _row_to_group_member(row: sqlite3.Row) -> GroupMember:
+    return GroupMember(
+        id=row["id"],
+        group_chat_id=row["group_chat_id"],
+        telegram_user_id=row["telegram_user_id"],
+        display_name=row["display_name"],
+        joined_at=_iso_to_dt(row["joined_at"]),
+    )
+
+
+def _row_to_group_entry(row: sqlite3.Row) -> GroupEntry:
+    return GroupEntry(
+        id=row["id"],
+        group_chat_id=row["group_chat_id"],
+        group_title=row["group_title"],
+        paid_by_tg_id=row["paid_by_tg_id"],
+        paid_by_name=row["paid_by_name"],
+        kind=row["kind"],
+        raw_text=row["raw_text"],
+        item=row["item"],
+        category=row["category"],
+        amount=Decimal(row["amount"]) if row["amount"] is not None else None,
+        currency=row["currency"],
+        value=row["value"],
+        unit=row["unit"],
+        occurred_at=_iso_to_dt(row["occurred_at"]),
         created_at=_iso_to_dt(row["created_at"]),
     )
 
@@ -671,6 +733,150 @@ class SQLiteRepository:
             )
             self._conn.commit()
             return cur.rowcount > 0
+
+    async def upsert_group_member(
+        self, group_chat_id: int, telegram_user_id: int, display_name: str
+    ) -> GroupMember:
+        async with self._lock:
+            name = (display_name or "Member").strip()[:128]
+            now = _dt_to_iso(datetime.now(timezone.utc))
+            self._conn.execute(
+                """
+                INSERT INTO group_members (group_chat_id, telegram_user_id, display_name, joined_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(group_chat_id, telegram_user_id) DO UPDATE SET
+                    display_name = excluded.display_name
+                """,
+                (group_chat_id, telegram_user_id, name, now),
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                "SELECT * FROM group_members WHERE group_chat_id = ? AND telegram_user_id = ?",
+                (group_chat_id, telegram_user_id),
+            ).fetchone()
+            return _row_to_group_member(row)
+
+    async def list_group_members(self, group_chat_id: int) -> list[GroupMember]:
+        async with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM group_members WHERE group_chat_id = ? ORDER BY joined_at ASC, id ASC",
+                (group_chat_id,),
+            ).fetchall()
+            return [_row_to_group_member(r) for r in rows]
+
+    async def create_group_entries(
+        self, entries: list[GroupEntry]
+    ) -> list[GroupEntry]:
+        if not entries:
+            return []
+        async with self._lock:
+            created: list[GroupEntry] = []
+            for e in entries:
+                cur = self._conn.execute(
+                    """
+                    INSERT INTO group_entries (
+                        group_chat_id, group_title, paid_by_tg_id, paid_by_name,
+                        kind, raw_text, item, category, amount, currency,
+                        value, unit, occurred_at, created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        e.group_chat_id,
+                        e.group_title,
+                        e.paid_by_tg_id,
+                        e.paid_by_name,
+                        e.kind,
+                        e.raw_text,
+                        e.item,
+                        e.category,
+                        str(e.amount) if e.amount is not None else None,
+                        e.currency,
+                        e.value,
+                        e.unit,
+                        _dt_to_iso(e.occurred_at),
+                        _dt_to_iso(e.created_at),
+                    ),
+                )
+                row = self._conn.execute(
+                    "SELECT * FROM group_entries WHERE id = ?", (cur.lastrowid,)
+                ).fetchone()
+                created.append(_row_to_group_entry(row))
+            self._conn.commit()
+            return created
+
+    async def list_group_entries(
+        self,
+        group_chat_id: int,
+        start_utc: datetime | None = None,
+        end_utc: datetime | None = None,
+    ) -> list[GroupEntry]:
+        async with self._lock:
+            clauses = ["group_chat_id = ?"]
+            params: list[Any] = [group_chat_id]
+            if start_utc is not None:
+                clauses.append("occurred_at >= ?")
+                params.append(_dt_to_iso(start_utc))
+            if end_utc is not None:
+                clauses.append("occurred_at < ?")
+                params.append(_dt_to_iso(end_utc))
+            rows = self._conn.execute(
+                f"SELECT * FROM group_entries WHERE {' AND '.join(clauses)} ORDER BY occurred_at ASC, id ASC",
+                params,
+            ).fetchall()
+            return [_row_to_group_entry(r) for r in rows]
+
+    async def delete_group_entry_by_id(
+        self,
+        group_chat_id: int,
+        entry_id: int,
+        actor_tg_id: int | None = None,
+    ) -> GroupEntry | None:
+        async with self._lock:
+            if actor_tg_id is not None:
+                row = self._conn.execute(
+                    "SELECT * FROM group_entries WHERE group_chat_id = ? AND id = ? AND paid_by_tg_id = ?",
+                    (group_chat_id, entry_id, actor_tg_id),
+                ).fetchone()
+            else:
+                row = self._conn.execute(
+                    "SELECT * FROM group_entries WHERE group_chat_id = ? AND id = ?",
+                    (group_chat_id, entry_id),
+                ).fetchone()
+            if row is None:
+                return None
+            model = _row_to_group_entry(row)
+            self._conn.execute("DELETE FROM group_entries WHERE id = ?", (entry_id,))
+            self._conn.commit()
+            return model
+
+    async def delete_last_group_entry(
+        self, group_chat_id: int, actor_tg_id: int
+    ) -> GroupEntry | None:
+        async with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT * FROM group_entries
+                WHERE group_chat_id = ? AND paid_by_tg_id = ?
+                ORDER BY id DESC LIMIT 1
+                """,
+                (group_chat_id, actor_tg_id),
+            ).fetchone()
+            if row is None:
+                return None
+            model = _row_to_group_entry(row)
+            self._conn.execute("DELETE FROM group_entries WHERE id = ?", (row["id"],))
+            self._conn.commit()
+            return model
+
+    async def clear_group_entries(self, group_chat_id: int) -> int:
+        async with self._lock:
+            cur = self._conn.execute(
+                "DELETE FROM group_entries WHERE group_chat_id = ?",
+                (group_chat_id,),
+            )
+            self._conn.commit()
+            return cur.rowcount
 
     async def get_public_stats(self) -> dict[str, int]:
         async with self._lock:
