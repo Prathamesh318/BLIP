@@ -4,7 +4,14 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Protocol
 
-from app.domain.models import LogEntry, SummaryDelivery, UserProfile
+from app.domain.models import (
+    HabitGoal,
+    LogEntry,
+    RecurringRule,
+    SummaryDelivery,
+    UserAlias,
+    UserProfile,
+)
 
 _UNSET: Any = object()
 
@@ -23,6 +30,8 @@ class TrackerRepository(Protocol):
     async def get_user_by_telegram_id(
         self, telegram_user_id: int
     ) -> UserProfile | None: ...
+
+    async def get_user_by_id(self, user_id: int) -> UserProfile | None: ...
 
     async def update_user_settings(
         self,
@@ -45,6 +54,8 @@ class TrackerRepository(Protocol):
         end_utc: datetime,
     ) -> list[LogEntry]: ...
 
+    async def list_all_entries_for_user(self, user_id: int) -> list[LogEntry]: ...
+
     async def delete_last_entry(self, user_id: int) -> LogEntry | None: ...
 
     async def delete_entry_by_id(
@@ -56,6 +67,39 @@ class TrackerRepository(Protocol):
     async def record_summary_delivery(
         self, user_id: int, week_start: date
     ) -> SummaryDelivery: ...
+
+    async def upsert_habit_goal(
+        self,
+        user_id: int,
+        item: str,
+        target_value: float,
+        period: str,
+        unit: str | None = None,
+    ) -> HabitGoal: ...
+
+    async def list_habit_goals(self, user_id: int) -> list[HabitGoal]: ...
+
+    async def delete_habit_goal(self, user_id: int, item: str) -> bool: ...
+
+    async def create_recurring_rule(self, rule: RecurringRule) -> RecurringRule: ...
+
+    async def list_recurring_rules(
+        self, user_id: int | None = None, active_only: bool = True
+    ) -> list[RecurringRule]: ...
+
+    async def delete_recurring_rule(
+        self, user_id: int, rule_id: int
+    ) -> RecurringRule | None: ...
+
+    async def mark_recurring_rule_run(self, rule_id: int, run_date: date) -> None: ...
+
+    async def upsert_user_alias(
+        self, user_id: int, alias_key: str, category: str
+    ) -> UserAlias: ...
+
+    async def list_user_aliases(self, user_id: int) -> list[UserAlias]: ...
+
+    async def delete_user_alias(self, user_id: int, alias_key: str) -> bool: ...
 
     async def get_public_stats(self) -> dict[str, int]: ...
 
