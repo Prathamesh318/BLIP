@@ -83,6 +83,7 @@ class HabitConsistency:
     unit: str | None
     entries_count: int
     prev_days_active: int = 0
+    goal_status: str | None = None
 
 
 @dataclass(slots=True)
@@ -99,3 +100,70 @@ class WeeklySummary:
     categories: list[CategorySpend]
     top_expense: LogEntry | None
     habits: list[HabitConsistency]
+
+
+@dataclass(slots=True)
+class HabitGoal:
+    user_id: int
+    item: str
+    target_value: float
+    period: Literal["day", "week"]  # "week" = X days/wk, "day" = X units/day
+    unit: str | None = None
+    id: int | None = None
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+@dataclass(slots=True)
+class RecurringRule:
+    user_id: int
+    kind: EntryKind
+    item: str
+    category: str
+    cadence: Literal["daily", "weekly", "monthly"]
+    amount: Decimal | None = None
+    currency: str = "INR"
+    value: float | None = None
+    unit: str | None = None
+    day_of_month: int | None = None
+    day_of_week: int | None = None
+    active: bool = True
+    last_run_date: date | None = None
+    id: int | None = None
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+@dataclass(slots=True)
+class UserAlias:
+    user_id: int
+    alias_key: str
+    category: str
+    id: int | None = None
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+@dataclass(slots=True)
+class MonthlyHabitStat:
+    item: str
+    category: str
+    days_active: int
+    days_in_month: int
+    total_value: float
+    unit: str | None
+    entries_count: int
+    goal_status: str | None = None
+
+
+@dataclass(slots=True)
+class MonthlySummary:
+    year: int
+    month: int
+    days_in_month: int
+    currency: str
+    timezone: str
+    total_spent: Decimal
+    prev_month_spent: Decimal
+    expense_count: int
+    spending_days: int
+    categories: list[CategorySpend]
+    top_expense: LogEntry | None
+    habits: list[MonthlyHabitStat]
