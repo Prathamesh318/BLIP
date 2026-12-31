@@ -49,15 +49,105 @@ class TelegramBotClient:
 
         return await asyncio.to_thread(_blocking)
 
-    async def send_message(self, chat_id: int, text: str) -> None:
-        await self._post("sendMessage", {"chat_id": chat_id, "text": text})
+    async def send_message(
+        self,
+        chat_id: int,
+        text: str,
+        reply_markup: dict[str, Any] | None = None,
+    ) -> None:
+        payload: dict[str, Any] = {"chat_id": chat_id, "text": text}
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
+        await self._post("sendMessage", payload)
+
+    async def edit_message_text(
+        self,
+        chat_id: int,
+        message_id: int,
+        text: str,
+        reply_markup: dict[str, Any] | None = None,
+    ) -> None:
+        payload: dict[str, Any] = {
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "text": text,
+        }
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
+        await self._post("editMessageText", payload)
+
+    async def answer_callback_query(
+        self, callback_query_id: str, text: str | None = None
+    ) -> None:
+        payload: dict[str, Any] = {"callback_query_id": callback_query_id}
+        if text:
+            payload["text"] = text
+        await self._post("answerCallbackQuery", payload)
+
+    async def send_document(
+        self,
+        chat_id: int,
+        filename: str,
+        content: bytes,
+        caption: str | None = None,
+        mime_type: str = "text/csv",
+    ) -> None:
+        if not self.is_configured:
+            raise RuntimeError("TELEGRAM_BOT_TOKEN is not configured")
+        url = f"{self.base_url}/sendDocument"
+        data: dict[str, str] = {"chat_id": str(chat_id)}
+        if caption:
+            data["caption"] = caption
+
+        try:
+            import httpx  # type: ignore
+
+            files = {"document": (filename, content, mime_type)}
+            async with httpx.AsyncClient(timeout=self.timeout_seconds + 5.0) as client:
+                resp = await client.post(url, data=data, files=files)
+                resp.raise_for_status()
+                return
+        except ImportError:
+            pass
+
+        def _blocking_multipart() -> None:
+            boundary = "----BlipMultipartBoundary7MA4YWxkTrZu0gW"
+            parts: list[bytes] = []
+            for key, val in data.items():
+                parts.append(
+                    (
+                        f"--{boundary}\r\n"
+                        f'Content-Disposition: form-data; name="{key}"\r\n\r\n'
+                        f"{val}\r\n"
+                    ).encode("utf-8")
+                )
+            parts.append(
+                (
+                    f"--{boundary}\r\n"
+                    f'Content-Disposition: form-data; name="document"; filename="{filename}"\r\n'
+                    f"Content-Type: {mime_type}\r\n\r\n"
+                ).encode("utf-8")
+                + content
+                + f"\r\n--{boundary}--\r\n".encode("utf-8")
+            )
+            body = b"".join(parts)
+            req = urllib.request.Request(
+                url,
+                data=body,
+                headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=self.timeout_seconds + 5.0):
+                return
+
+        await asyncio.to_thread(_blocking_multipart)
 
     async def get_updates(
         self, offset: int | None = None, timeout: int = 25
     ) -> list[dict[str, Any]]:
         payload: dict[str, Any] = {
             "timeout": timeout,
-            "allowed_updates": ["message"],
+            "allowed_updates": ["message", "callback_query"],
         }
         if offset is not None:
             payload["offset"] = offset
@@ -68,7 +158,10 @@ class TelegramBotClient:
         return result if isinstance(result, list) else []
 
     async def set_webhook(self, url: str, secret_token: str | None = None) -> dict[str, Any]:
-        payload: dict[str, Any] = {"url": url, "allowed_updates": ["message"]}
+        payload: dict[str, Any] = {
+            "url": url,
+            "allowed_updates": ["message", "callback_query"],
+        }
         if secret_token:
             payload["secret_token"] = secret_token
         return await self._post("setWebhook", payload)
