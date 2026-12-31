@@ -555,6 +555,47 @@ body {
   color: var(--accent);
 }
 
+.msg-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.msg-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--ink-2);
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.msg-btn:hover {
+  border-color: var(--peach);
+  color: var(--peach);
+  background: var(--peach-soft);
+}
+
+.goal-chip {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: var(--mint-soft);
+  color: var(--mint);
+}
+
+.goal-chip.progress {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .sample-row {
   display: flex;
   flex-wrap: wrap;
