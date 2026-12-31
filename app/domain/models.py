@@ -21,6 +21,9 @@ class UserProfile:
     weekly_budget: Decimal | None = None
     summary_enabled: bool = True
     summary_hour_local: int = 20
+    nudge_enabled: bool = True
+    nudge_hour_local: int = 21
+    last_nudge_date: date | None = None
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 
