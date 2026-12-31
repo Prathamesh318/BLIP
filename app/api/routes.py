@@ -7,6 +7,8 @@ from fastapi import APIRouter, Header, HTTPException, Request, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from app.bot.delivery import deliver_bot_reply
+from app.scheduler.recurring_job import run_recurring_dispatch
 from app.scheduler.sunday_job import run_sunday_summary_dispatch
 from app.summary.service import build_weekly_summary, format_weekly_summary
 
@@ -101,7 +103,7 @@ def create_router() -> APIRouter:
 
         reply = await handler.handle_update(update)
         if reply is not None and tg_client.is_configured:
-            await tg_client.send_message(reply.chat_id, reply.text)
+            await deliver_bot_reply(tg_client, reply)
 
         return {
             "ok": True,
@@ -194,5 +196,36 @@ def create_router() -> APIRouter:
             force=force,
         )
         return {"sent": sent}
+
+    @router.post("/api/v1/admin/run-jobs")
+    async def trigger_all_jobs(
+        request: Request,
+        force_summary: bool = False,
+        x_admin_key: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        settings = request.app.state.settings
+        if settings.admin_api_key and x_admin_key != settings.admin_api_key:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid admin key"
+            )
+        tg_client = request.app.state.tg_client
+        if not tg_client.is_configured:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="TELEGRAM_BOT_TOKEN is not configured",
+            )
+        recurring_logged = await run_recurring_dispatch(
+            request.app.state.repo,
+            tg_client.send_message,
+        )
+        summaries_sent = await run_sunday_summary_dispatch(
+            request.app.state.repo,
+            tg_client.send_message,
+            force=force_summary,
+        )
+        return {
+            "recurring_logged": recurring_logged,
+            "sunday_summaries_sent": summaries_sent,
+        }
 
     return router
