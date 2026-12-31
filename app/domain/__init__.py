@@ -1,5 +1,7 @@
 from app.domain.models import (
     EntryKind,
+    GroupEntry,
+    GroupMember,
     HabitGoal,
     LogEntry,
     MonthlyHabitStat,
@@ -15,6 +17,8 @@ from app.domain.models import (
 
 __all__ = [
     "EntryKind",
+    "GroupEntry",
+    "GroupMember",
     "HabitGoal",
     "LogEntry",
     "MonthlyHabitStat",
