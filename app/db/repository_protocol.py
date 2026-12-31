@@ -5,6 +5,8 @@ from decimal import Decimal
 from typing import Any, Protocol
 
 from app.domain.models import (
+    GroupEntry,
+    GroupMember,
     HabitGoal,
     LogEntry,
     RecurringRule,
@@ -119,6 +121,36 @@ class TrackerRepository(Protocol):
     async def list_user_aliases(self, user_id: int) -> list[UserAlias]: ...
 
     async def delete_user_alias(self, user_id: int, alias_key: str) -> bool: ...
+
+    async def upsert_group_member(
+        self, group_chat_id: int, telegram_user_id: int, display_name: str
+    ) -> GroupMember: ...
+
+    async def list_group_members(self, group_chat_id: int) -> list[GroupMember]: ...
+
+    async def create_group_entries(
+        self, entries: list[GroupEntry]
+    ) -> list[GroupEntry]: ...
+
+    async def list_group_entries(
+        self,
+        group_chat_id: int,
+        start_utc: datetime | None = None,
+        end_utc: datetime | None = None,
+    ) -> list[GroupEntry]: ...
+
+    async def delete_group_entry_by_id(
+        self,
+        group_chat_id: int,
+        entry_id: int,
+        actor_tg_id: int | None = None,
+    ) -> GroupEntry | None: ...
+
+    async def delete_last_group_entry(
+        self, group_chat_id: int, actor_tg_id: int
+    ) -> GroupEntry | None: ...
+
+    async def clear_group_entries(self, group_chat_id: int) -> int: ...
 
     async def get_public_stats(self) -> dict[str, int]: ...
 
