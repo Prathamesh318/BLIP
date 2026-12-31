@@ -170,3 +170,31 @@ class MonthlySummary:
     categories: list[CategorySpend]
     top_expense: LogEntry | None
     habits: list[MonthlyHabitStat]
+
+
+@dataclass(slots=True)
+class GroupMember:
+    group_chat_id: int
+    telegram_user_id: int
+    display_name: str
+    id: int | None = None
+    joined_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+@dataclass(slots=True)
+class GroupEntry:
+    group_chat_id: int
+    paid_by_tg_id: int
+    paid_by_name: str
+    kind: EntryKind
+    raw_text: str
+    item: str
+    category: str
+    group_title: str | None = None
+    amount: Decimal | None = None
+    currency: str = "INR"
+    value: float | None = None
+    unit: str | None = None
+    occurred_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    id: int | None = None
