@@ -1,0 +1,43 @@
+-- PostgreSQL schema for Micro-Tracker (matches SQLAlchemy models in app/db/models.py)
+
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    telegram_user_id BIGINT UNIQUE NOT NULL,
+    chat_id BIGINT NOT NULL,
+    username VARCHAR(128),
+    first_name VARCHAR(128),
+    timezone VARCHAR(64) NOT NULL DEFAULT 'Asia/Kolkata',
+    currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+    weekly_budget NUMERIC(12, 2),
+    summary_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    summary_hour_local INTEGER NOT NULL DEFAULT 20,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS log_entries (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind VARCHAR(16) NOT NULL,
+    raw_text TEXT NOT NULL,
+    item VARCHAR(64) NOT NULL,
+    category VARCHAR(32) NOT NULL,
+    amount NUMERIC(12, 2),
+    currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+    value DOUBLE PRECISION,
+    unit VARCHAR(16),
+    parser_source VARCHAR(16) NOT NULL DEFAULT 'rule',
+    confidence DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ix_log_entries_user_occurred
+    ON log_entries(user_id, occurred_at);
+
+CREATE TABLE IF NOT EXISTS summary_deliveries (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    week_start DATE NOT NULL,
+    sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_summary_user_week UNIQUE (user_id, week_start)
+);
