@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Blip Dashboard</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/miniapp.css" />
+</head>
+<body>
+  <div id="auth-gate" class="auth-gate" hidden>
+    <div class="gate-card">
+      <div class="gate-buddy" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none">
+          <circle cx="19" cy="18" r="8" fill="#1E2824" />
+          <circle cx="45" cy="18" r="8" fill="#1E2824" />
+          <path d="M12 36C12 20 20 12 32 12C44 12 52 20 52 36C52 48 44 54 32 54C20 54 12 48 12 36Z" fill="#1E2824" />
+          <path d="M17 37C17 24 23 18 32 18C41 18 47 24 47 37C47 46 41 50 32 50C23 50 17 46 17 37Z" fill="#FFFDF8" />
+          <path d="M15 44C21 48 43 48 49 44L47 50C40 53 24 53 17 50L15 44Z" fill="#FF7A59" />
+          <circle cx="25.5" cy="31" r="4" fill="#1E2824" />
+          <circle cx="38.5" cy="31" r="4" fill="#1E2824" />
+          <circle cx="26.4" cy="30" r="1.5" fill="#FFFFFF" />
+          <circle cx="39.4" cy="30" r="1.5" fill="#FFFFFF" />
+          <path d="M29 36.5C30.4 38.4 33.6 38.4 35 36.5" stroke="#1E2824" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </div>
+      <h2>Open inside Telegram</h2>
+      <p>This dashboard is private to your account. Open your chat with Blip in Telegram and tap <strong>Dashboard</strong> (or send <code>/dashboard</code>).</p>
+    </div>
+  </div>
+
+  <div id="app-shell" class="app-shell" hidden>
+    <header class="app-header">
+      <div class="header-left">
+        <span class="mini-buddy" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none">
+            <circle cx="19" cy="18" r="8" fill="#1E2824" />
+            <circle cx="45" cy="18" r="8" fill="#1E2824" />
+            <path d="M12 36C12 20 20 12 32 12C44 12 52 20 52 36C52 48 44 54 32 54C20 54 12 48 12 36Z" fill="#1E2824" />
+            <path d="M17 37C17 24 23 18 32 18C41 18 47 24 47 37C47 46 41 50 32 50C23 50 17 46 17 37Z" fill="#FFFDF8" />
+            <path d="M15 44C21 48 43 48 49 44L47 50C40 53 24 53 17 50L15 44Z" fill="#FF7A59" />
+            <circle cx="25.5" cy="31" r="4" fill="#1E2824" />
+            <circle cx="38.5" cy="31" r="4" fill="#1E2824" />
+            <circle cx="26.4" cy="30" r="1.5" fill="#FFFFFF" />
+            <circle cx="39.4" cy="30" r="1.5" fill="#FFFFFF" />
+          </svg>
+        </span>
+        <div>
+          <div class="greeting" id="user-greeting">Hey there</div>
+          <div class="sub-label" id="range-label">Loading…</div>
+        </div>
+      </div>
+
+      <div class="range-toggle" role="tablist" aria-label="Time range">
+        <button type="button" class="range-btn active" data-range="month">Month</button>
+        <button type="button" class="range-btn" data-range="week">Week</button>
+      </div>
+    </header>
+
+    <!-- Tab 1: Overview -->
+    <main class="tab-panel active" id="tab-overview">
+      <section class="card hero-card">
+        <div class="hero-top">
+          <div>
+            <div class="card-kicker">Total spending</div>
+            <div class="hero-amount" id="total-spent">₹0</div>
+          </div>
+          <span class="delta-badge" id="spent-delta"></span>
+        </div>
+        <div class="hero-meta" id="hero-meta">0 expenses · 0 active days</div>
+        <div id="budget-wrap" class="budget-wrap" hidden>
+          <div class="budget-row">
+            <span>Weekly budget</span>
+            <span id="budget-text"></span>
+          </div>
+          <div class="track"><div class="fill" id="budget-fill"></div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title-row">
+          <h3>Spending breakdown</h3>
+          <span class="muted-sm" id="top-exp-chip"></span>
+        </div>
+        <div class="donut-layout">
+          <div class="donut-box">
+            <svg viewBox="0 0 120 120" class="donut-svg" id="donut-svg"></svg>
+            <div class="donut-center">
+              <strong id="donut-count">0</strong>
+              <span>cats</span>
+            </div>
+          </div>
+          <div class="cat-legend" id="cat-legend"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title-row">
+          <h3>30-day habit heatmap</h3>
+          <span class="muted-sm">Tap a day</span>
+        </div>
+        <div class="heatmap-grid" id="heatmap-grid"></div>
+        <div class="day-detail" id="day-detail">Select any tile to see habits and spending for that day.</div>
+      </section>
+    </main>
+
+    <!-- Tab 2: Editable Logs -->
+    <main class="tab-panel" id="tab-logs">
+      <section class="card">
+        <form id="quick-add-form" class="quick-add">
+          <input type="text" id="quick-add-input" placeholder='Quick log: "auto 140" or "gym 45m"' autocomplete="off" />
+          <button type="submit" class="btn-accent">Add</button>
+        </form>
+
+        <div class="filter-row">
+          <button type="button" class="filter-chip active" data-kind="all">All</button>
+          <button type="button" class="filter-chip" data-kind="expense">Expenses</button>
+          <button type="button" class="filter-chip" data-kind="habit">Habits</button>
+          <input type="search" id="log-search" class="log-search" placeholder="Search…" />
+        </div>
+      </section>
+
+      <div id="logs-list" class="logs-list"></div>
+    </main>
+
+    <!-- Tab 3: Goals & Recurring -->
+    <main class="tab-panel" id="tab-goals">
+      <section class="card">
+        <h3>Habit goals</h3>
+        <div id="goals-list" class="goals-list"></div>
+
+        <form id="goal-form" class="goal-form">
+          <input type="text" id="goal-item" placeholder="Habit (e.g. gym)" required maxlength="32" />
+          <input type="number" id="goal-target" placeholder="Target" required min="1" step="any" />
+          <select id="goal-period">
+            <option value="week">days / week</option>
+            <option value="day">units / day</option>
+          </select>
+          <button type="submit" class="btn-accent">Save goal</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h3>Recurring auto-logs</h3>
+        <div id="recurring-list" class="recurring-list"></div>
+        <p class="hint-text">Add or remove recurring rules in Telegram with <code>/recurring rent 18000 on 1st</code>.</p>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="tab-bar" aria-label="Dashboard tabs">
+      <button type="button" class="tab-btn active" data-tab="overview">
+        <span>📊</span>
+        <small>Overview</small>
+      </button>
+      <button type="button" class="tab-btn" data-tab="logs">
+        <span>📝</span>
+        <small>Logs</small>
+      </button>
+      <button type="button" class="tab-btn" data-tab="goals">
+        <span>🎯</span>
+        <small>Goals</small>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Edit Entry Modal -->
+  <div id="edit-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <h3>Edit entry</h3>
+      <form id="edit-form">
+        <input type="hidden" id="edit-id" />
+        <input type="hidden" id="edit-kind" />
+        <label>
+          Item
+          <input type="text" id="edit-item" required maxlength="64" />
+        </label>
+        <label>
+          Category
+          <input type="text" id="edit-category" required maxlength="32" />
+        </label>
+        <label id="edit-num-label">
+          Amount
+          <input type="number" id="edit-num" step="any" min="0.01" required />
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-muted" id="edit-cancel">Cancel</button>
+          <button type="submit" class="btn-accent">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/miniapp.js"></script>
+</body>
+</html>
