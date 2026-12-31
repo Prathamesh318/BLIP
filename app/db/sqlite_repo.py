@@ -7,7 +7,14 @@ from decimal import Decimal
 from typing import Any
 
 from app.db.repository_protocol import _UNSET
-from app.domain.models import LogEntry, SummaryDelivery, UserProfile
+from app.domain.models import (
+    HabitGoal,
+    LogEntry,
+    RecurringRule,
+    SummaryDelivery,
+    UserAlias,
+    UserProfile,
+)
 
 _SQLITE_SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -52,6 +59,44 @@ CREATE TABLE IF NOT EXISTS summary_deliveries (
     week_start TEXT NOT NULL,
     sent_at TEXT NOT NULL,
     UNIQUE(user_id, week_start)
+);
+
+CREATE TABLE IF NOT EXISTS habit_goals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item TEXT NOT NULL,
+    target_value REAL NOT NULL,
+    period TEXT NOT NULL,
+    unit TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE(user_id, item)
+);
+
+CREATE TABLE IF NOT EXISTS recurring_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    item TEXT NOT NULL,
+    category TEXT NOT NULL,
+    cadence TEXT NOT NULL,
+    amount TEXT,
+    currency TEXT NOT NULL DEFAULT 'INR',
+    value REAL,
+    unit TEXT,
+    day_of_month INTEGER,
+    day_of_week INTEGER,
+    active INTEGER NOT NULL DEFAULT 1,
+    last_run_date TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_aliases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    alias_key TEXT NOT NULL,
+    category TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(user_id, alias_key)
 );
 """
 
@@ -100,6 +145,48 @@ def _row_to_entry(row: sqlite3.Row) -> LogEntry:
         parser_source=row["parser_source"],
         confidence=row["confidence"],
         occurred_at=_iso_to_dt(row["occurred_at"]),
+        created_at=_iso_to_dt(row["created_at"]),
+    )
+
+
+def _row_to_goal(row: sqlite3.Row) -> HabitGoal:
+    return HabitGoal(
+        id=row["id"],
+        user_id=row["user_id"],
+        item=row["item"],
+        target_value=row["target_value"],
+        period=row["period"],
+        unit=row["unit"],
+        created_at=_iso_to_dt(row["created_at"]),
+    )
+
+
+def _row_to_recurring(row: sqlite3.Row) -> RecurringRule:
+    return RecurringRule(
+        id=row["id"],
+        user_id=row["user_id"],
+        kind=row["kind"],
+        item=row["item"],
+        category=row["category"],
+        cadence=row["cadence"],
+        amount=Decimal(row["amount"]) if row["amount"] is not None else None,
+        currency=row["currency"],
+        value=row["value"],
+        unit=row["unit"],
+        day_of_month=row["day_of_month"],
+        day_of_week=row["day_of_week"],
+        active=bool(row["active"]),
+        last_run_date=date.fromisoformat(row["last_run_date"]) if row["last_run_date"] else None,
+        created_at=_iso_to_dt(row["created_at"]),
+    )
+
+
+def _row_to_alias(row: sqlite3.Row) -> UserAlias:
+    return UserAlias(
+        id=row["id"],
+        user_id=row["user_id"],
+        alias_key=row["alias_key"],
+        category=row["category"],
         created_at=_iso_to_dt(row["created_at"]),
     )
 
@@ -164,6 +251,14 @@ class SQLiteRepository:
             row = self._conn.execute(
                 "SELECT * FROM users WHERE telegram_user_id = ?",
                 (telegram_user_id,),
+            ).fetchone()
+            return _row_to_user(row) if row else None
+
+    async def get_user_by_id(self, user_id: int) -> UserProfile | None:
+        async with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM users WHERE id = ?",
+                (user_id,),
             ).fetchone()
             return _row_to_user(row) if row else None
 
@@ -266,6 +361,18 @@ class SQLiteRepository:
             ).fetchall()
             return [_row_to_entry(r) for r in rows]
 
+    async def list_all_entries_for_user(self, user_id: int) -> list[LogEntry]:
+        async with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT * FROM log_entries
+                WHERE user_id = ?
+                ORDER BY occurred_at ASC, id ASC
+                """,
+                (user_id,),
+            ).fetchall()
+            return [_row_to_entry(r) for r in rows]
+
     async def delete_last_entry(self, user_id: int) -> LogEntry | None:
         async with self._lock:
             row = self._conn.execute(
@@ -325,6 +432,166 @@ class SQLiteRepository:
                 week_start=date.fromisoformat(row["week_start"]),
                 sent_at=_iso_to_dt(row["sent_at"]),
             )
+
+    async def upsert_habit_goal(
+        self,
+        user_id: int,
+        item: str,
+        target_value: float,
+        period: str,
+        unit: str | None = None,
+    ) -> HabitGoal:
+        async with self._lock:
+            key = item.lower().strip()
+            now = _dt_to_iso(datetime.now(timezone.utc))
+            self._conn.execute(
+                """
+                INSERT INTO habit_goals (user_id, item, target_value, period, unit, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(user_id, item) DO UPDATE SET
+                    target_value = excluded.target_value,
+                    period = excluded.period,
+                    unit = excluded.unit
+                """,
+                (user_id, key, target_value, period, unit, now),
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                "SELECT * FROM habit_goals WHERE user_id = ? AND item = ?",
+                (user_id, key),
+            ).fetchone()
+            return _row_to_goal(row)
+
+    async def list_habit_goals(self, user_id: int) -> list[HabitGoal]:
+        async with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM habit_goals WHERE user_id = ? ORDER BY item ASC",
+                (user_id,),
+            ).fetchall()
+            return [_row_to_goal(r) for r in rows]
+
+    async def delete_habit_goal(self, user_id: int, item: str) -> bool:
+        async with self._lock:
+            cur = self._conn.execute(
+                "DELETE FROM habit_goals WHERE user_id = ? AND item = ?",
+                (user_id, item.lower().strip()),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    async def create_recurring_rule(self, rule: RecurringRule) -> RecurringRule:
+        async with self._lock:
+            cur = self._conn.execute(
+                """
+                INSERT INTO recurring_rules (
+                    user_id, kind, item, category, cadence,
+                    amount, currency, value, unit,
+                    day_of_month, day_of_week, active, last_run_date, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rule.user_id,
+                    rule.kind,
+                    rule.item,
+                    rule.category,
+                    rule.cadence,
+                    str(rule.amount) if rule.amount is not None else None,
+                    rule.currency,
+                    rule.value,
+                    rule.unit,
+                    rule.day_of_month,
+                    rule.day_of_week,
+                    1 if rule.active else 0,
+                    rule.last_run_date.isoformat() if rule.last_run_date else None,
+                    _dt_to_iso(rule.created_at),
+                ),
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                "SELECT * FROM recurring_rules WHERE id = ?", (cur.lastrowid,)
+            ).fetchone()
+            return _row_to_recurring(row)
+
+    async def list_recurring_rules(
+        self, user_id: int | None = None, active_only: bool = True
+    ) -> list[RecurringRule]:
+        async with self._lock:
+            clauses: list[str] = []
+            params: list[Any] = []
+            if user_id is not None:
+                clauses.append("user_id = ?")
+                params.append(user_id)
+            if active_only:
+                clauses.append("active = 1")
+            where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+            rows = self._conn.execute(
+                f"SELECT * FROM recurring_rules {where} ORDER BY id ASC",
+                params,
+            ).fetchall()
+            return [_row_to_recurring(r) for r in rows]
+
+    async def delete_recurring_rule(
+        self, user_id: int, rule_id: int
+    ) -> RecurringRule | None:
+        async with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM recurring_rules WHERE user_id = ? AND id = ?",
+                (user_id, rule_id),
+            ).fetchone()
+            if row is None:
+                return None
+            model = _row_to_recurring(row)
+            self._conn.execute("DELETE FROM recurring_rules WHERE id = ?", (rule_id,))
+            self._conn.commit()
+            return model
+
+    async def mark_recurring_rule_run(self, rule_id: int, run_date: date) -> None:
+        async with self._lock:
+            self._conn.execute(
+                "UPDATE recurring_rules SET last_run_date = ? WHERE id = ?",
+                (run_date.isoformat(), rule_id),
+            )
+            self._conn.commit()
+
+    async def upsert_user_alias(
+        self, user_id: int, alias_key: str, category: str
+    ) -> UserAlias:
+        async with self._lock:
+            key = alias_key.lower().strip()
+            cat = category.lower().strip()
+            now = _dt_to_iso(datetime.now(timezone.utc))
+            self._conn.execute(
+                """
+                INSERT INTO user_aliases (user_id, alias_key, category, created_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(user_id, alias_key) DO UPDATE SET category = excluded.category
+                """,
+                (user_id, key, cat, now),
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                "SELECT * FROM user_aliases WHERE user_id = ? AND alias_key = ?",
+                (user_id, key),
+            ).fetchone()
+            return _row_to_alias(row)
+
+    async def list_user_aliases(self, user_id: int) -> list[UserAlias]:
+        async with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM user_aliases WHERE user_id = ? ORDER BY alias_key ASC",
+                (user_id,),
+            ).fetchall()
+            return [_row_to_alias(r) for r in rows]
+
+    async def delete_user_alias(self, user_id: int, alias_key: str) -> bool:
+        async with self._lock:
+            cur = self._conn.execute(
+                "DELETE FROM user_aliases WHERE user_id = ? AND alias_key = ?",
+                (user_id, alias_key.lower().strip()),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
 
     async def get_public_stats(self) -> dict[str, int]:
         async with self._lock:
