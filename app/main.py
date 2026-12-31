@@ -156,10 +156,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 me = await tg_client.get_me()
                 if me.get("username"):
                     app.state.bot_profile["username"] = str(me["username"])
+                    bot_handler.set_bot_username(str(me["username"]))
                 if me.get("first_name") and not cfg.bot_display_name.strip():
                     app.state.bot_profile["name"] = str(me["first_name"])
             except Exception as exc:
                 logger.warning("Could not fetch Telegram bot profile via getMe: %s", exc)
+        elif app.state.bot_profile["username"]:
+            bot_handler.set_bot_username(app.state.bot_profile["username"])
 
         stop_event = asyncio.Event()
         tasks: list[asyncio.Task[None]] = []
