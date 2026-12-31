@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.bot.delivery import deliver_bot_reply
 from app.bot.telegram_client import normalize_webhook_secret
 from app.parser.dates import extract_relative_date
+from app.scheduler.nudge_job import run_daily_nudge_dispatch
 from app.scheduler.recurring_job import run_recurring_dispatch
 from app.scheduler.sunday_job import run_sunday_summary_dispatch
 from app.summary.service import build_weekly_summary, format_weekly_summary
@@ -234,6 +235,10 @@ def create_router() -> APIRouter:
             request.app.state.repo,
             tg_client.send_message,
         )
+        nudges_sent = await run_daily_nudge_dispatch(
+            request.app.state.repo,
+            tg_client.send_message,
+        )
         summaries_sent = await run_sunday_summary_dispatch(
             request.app.state.repo,
             tg_client.send_message,
@@ -241,6 +246,7 @@ def create_router() -> APIRouter:
         )
         return {
             "recurring_logged": recurring_logged,
+            "evening_nudges_sent": nudges_sent,
             "sunday_summaries_sent": summaries_sent,
         }
 
