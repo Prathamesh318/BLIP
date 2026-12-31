@@ -62,6 +62,17 @@ class TrackerRepository(Protocol):
         self, user_id: int, entry_id: int
     ) -> LogEntry | None: ...
 
+    async def update_entry(
+        self,
+        user_id: int,
+        entry_id: int,
+        *,
+        item: str | None = None,
+        category: str | None = None,
+        amount: Decimal | None | Any = _UNSET,
+        value: float | None | Any = _UNSET,
+    ) -> LogEntry | None: ...
+
     async def has_summary_delivery(self, user_id: int, week_start: date) -> bool: ...
 
     async def record_summary_delivery(
