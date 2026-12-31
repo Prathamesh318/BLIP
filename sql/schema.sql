@@ -11,6 +11,9 @@ CREATE TABLE IF NOT EXISTS users (
     weekly_budget NUMERIC(12, 2),
     summary_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     summary_hour_local INTEGER NOT NULL DEFAULT 20,
+    nudge_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    nudge_hour_local INTEGER NOT NULL DEFAULT 21,
+    last_nudge_date DATE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
