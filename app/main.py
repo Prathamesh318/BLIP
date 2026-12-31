@@ -7,9 +7,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator
 
+from urllib.parse import urlsplit
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from app.api.miniapp_routes import create_miniapp_router
 from app.api.routes import create_router
 from app.bot.delivery import deliver_bot_reply
 from app.bot.handler import TrackerBotHandler
@@ -118,11 +121,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         )
         parser = HybridParser(llm_parser=llm_parser)
+        miniapp_url = ""
+        if cfg.telegram_webhook_url.strip().startswith("https://"):
+            parts = urlsplit(cfg.telegram_webhook_url.strip())
+            miniapp_url = f"{parts.scheme}://{parts.netloc}/miniapp"
+
         bot_handler = TrackerBotHandler(
             repo=repo,
             parser=parser,
             default_timezone=cfg.default_timezone,
             default_currency=cfg.default_currency,
+            miniapp_url=miniapp_url,
         )
         tg_client = TelegramBotClient(token=cfg.telegram_bot_token)
 
@@ -167,6 +176,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     logger.info("Registered Telegram webhook at %s", webhook_url)
                 except Exception as exc:
                     logger.warning("Failed to set Telegram webhook: %s", exc)
+            if miniapp_url:
+                try:
+                    await tg_client.set_chat_menu_button(miniapp_url, label="Dashboard")
+                    logger.info("Configured Telegram Mini App menu button at %s", miniapp_url)
+                except Exception as exc:
+                    logger.warning("Failed to set Telegram menu button: %s", exc)
 
         try:
             yield
@@ -186,6 +201,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if web_dir.exists():
         app.mount("/static", StaticFiles(directory=str(web_dir)), name="static")
     app.include_router(create_router())
+    app.include_router(create_miniapp_router())
     return app
 
 
