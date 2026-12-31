@@ -39,6 +39,9 @@ class UserRow(Base):
     weekly_budget: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     summary_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     summary_hour_local: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
+    nudge_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    nudge_hour_local: Mapped[int] = mapped_column(Integer, nullable=False, default=21)
+    last_nudge_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
