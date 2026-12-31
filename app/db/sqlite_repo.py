@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS users (
     weekly_budget TEXT,
     summary_enabled INTEGER NOT NULL DEFAULT 1,
     summary_hour_local INTEGER NOT NULL DEFAULT 20,
+    nudge_enabled INTEGER NOT NULL DEFAULT 1,
+    nudge_hour_local INTEGER NOT NULL DEFAULT 21,
+    last_nudge_date TEXT,
     created_at TEXT NOT NULL
 );
 
@@ -126,6 +129,9 @@ def _row_to_user(row: sqlite3.Row) -> UserProfile:
         weekly_budget=Decimal(row["weekly_budget"]) if row["weekly_budget"] is not None else None,
         summary_enabled=bool(row["summary_enabled"]),
         summary_hour_local=row["summary_hour_local"],
+        nudge_enabled=bool(row["nudge_enabled"]),
+        nudge_hour_local=row["nudge_hour_local"],
+        last_nudge_date=date.fromisoformat(row["last_nudge_date"]) if row["last_nudge_date"] else None,
         created_at=_iso_to_dt(row["created_at"]),
     )
 
@@ -270,6 +276,8 @@ class SQLiteRepository:
         currency: str | None = None,
         weekly_budget: Decimal | None | Any = _UNSET,
         summary_enabled: bool | None = None,
+        nudge_enabled: bool | None = None,
+        nudge_hour_local: int | None = None,
     ) -> UserProfile:
         async with self._lock:
             updates: list[str] = []
@@ -286,6 +294,12 @@ class SQLiteRepository:
             if summary_enabled is not None:
                 updates.append("summary_enabled = ?")
                 params.append(1 if summary_enabled else 0)
+            if nudge_enabled is not None:
+                updates.append("nudge_enabled = ?")
+                params.append(1 if nudge_enabled else 0)
+            if nudge_hour_local is not None:
+                updates.append("nudge_hour_local = ?")
+                params.append(nudge_hour_local)
             if updates:
                 params.append(user_id)
                 self._conn.execute(
@@ -305,6 +319,27 @@ class SQLiteRepository:
                 "SELECT * FROM users WHERE summary_enabled = 1"
             ).fetchall()
             return [_row_to_user(r) for r in rows]
+
+    async def list_nudge_enabled_users(self) -> list[UserProfile]:
+        async with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM users WHERE nudge_enabled = 1"
+            ).fetchall()
+            return [_row_to_user(r) for r in rows]
+
+    async def mark_user_nudged(self, user_id: int, nudge_date: date) -> None:
+        async with self._lock:
+            self._conn.execute(
+                "UPDATE users SET last_nudge_date = ? WHERE id = ?",
+                (nudge_date.isoformat(), user_id),
+            )
+            self._conn.commit()
+
+    async def delete_user_account(self, user_id: int) -> bool:
+        async with self._lock:
+            cur = self._conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+            self._conn.commit()
+            return cur.rowcount > 0
 
     async def create_entries(self, entries: list[LogEntry]) -> list[LogEntry]:
         if not entries:
