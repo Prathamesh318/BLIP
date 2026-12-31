@@ -46,6 +46,9 @@ def _row_to_user(row: UserRow) -> UserProfile:
         weekly_budget=row.weekly_budget,
         summary_enabled=row.summary_enabled,
         summary_hour_local=row.summary_hour_local,
+        nudge_enabled=row.nudge_enabled,
+        nudge_hour_local=row.nudge_hour_local,
+        last_nudge_date=row.last_nudge_date,
         created_at=row.created_at,
     )
 
@@ -123,6 +126,16 @@ def create_engine_and_sessionmaker(
 async def init_db(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        # Idempotent column upgrades for existing Neon/PostgreSQL databases
+        await conn.execute(
+            text("ALTER TABLE users ADD COLUMN IF NOT EXISTS nudge_enabled BOOLEAN NOT NULL DEFAULT TRUE")
+        )
+        await conn.execute(
+            text("ALTER TABLE users ADD COLUMN IF NOT EXISTS nudge_hour_local INTEGER NOT NULL DEFAULT 21")
+        )
+        await conn.execute(
+            text("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_nudge_date DATE")
+        )
 
 
 class PostgresRepository:
@@ -195,6 +208,8 @@ class PostgresRepository:
         currency: str | None = None,
         weekly_budget: Decimal | None | Any = _UNSET,
         summary_enabled: bool | None = None,
+        nudge_enabled: bool | None = None,
+        nudge_hour_local: int | None = None,
     ) -> UserProfile:
         async with self._session_factory() as session:
             result = await session.execute(select(UserRow).where(UserRow.id == user_id))
@@ -207,6 +222,10 @@ class PostgresRepository:
                 row.weekly_budget = weekly_budget
             if summary_enabled is not None:
                 row.summary_enabled = summary_enabled
+            if nudge_enabled is not None:
+                row.nudge_enabled = nudge_enabled
+            if nudge_hour_local is not None:
+                row.nudge_hour_local = nudge_hour_local
             await session.commit()
             await session.refresh(row)
             return _row_to_user(row)
@@ -217,6 +236,31 @@ class PostgresRepository:
                 select(UserRow).where(UserRow.summary_enabled.is_(True))
             )
             return [_row_to_user(r) for r in result.scalars().all()]
+
+    async def list_nudge_enabled_users(self) -> list[UserProfile]:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(UserRow).where(UserRow.nudge_enabled.is_(True))
+            )
+            return [_row_to_user(r) for r in result.scalars().all()]
+
+    async def mark_user_nudged(self, user_id: int, nudge_date: date) -> None:
+        async with self._session_factory() as session:
+            result = await session.execute(select(UserRow).where(UserRow.id == user_id))
+            row = result.scalar_one_or_none()
+            if row is not None:
+                row.last_nudge_date = nudge_date
+                await session.commit()
+
+    async def delete_user_account(self, user_id: int) -> bool:
+        async with self._session_factory() as session:
+            result = await session.execute(select(UserRow).where(UserRow.id == user_id))
+            row = result.scalar_one_or_none()
+            if row is None:
+                return False
+            await session.delete(row)
+            await session.commit()
+            return True
 
     async def create_entries(self, entries: list[LogEntry]) -> list[LogEntry]:
         if not entries:
