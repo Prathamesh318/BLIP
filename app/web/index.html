@@ -3,382 +3,538 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Micro-Tracker — Zero-Friction Telegram Habit & Expense Bot</title>
-  <meta name="description" content="Text 'auto 140', 'gym 45m', or 'walk 5200' on Telegram. Instant categorization and a crisp Sunday summary of spending & consistency." />
+  <title>Blip — Your AI Habit &amp; Expense Buddy on Telegram</title>
+  <meta name="description" content="Log daily habits and expenses with a single text in Telegram. Blip understands plain English with AI and sends one calm Sunday summary." />
+  <meta property="og:title" content="Blip — Your day, logged in one text." />
+  <meta property="og:description" content="AI-powered habit and expense tracking right inside Telegram. Zero menus, zero clutter, one calm Sunday recap." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%235B5FEF'/%3E%3Ccircle cx='20' cy='18' r='8' fill='%231E2824'/%3E%3Ccircle cx='44' cy='18' r='8' fill='%231E2824'/%3E%3Cpath d='M12 36C12 20 20 12 32 12C44 12 52 20 52 36C52 48 44 54 32 54C20 54 12 48 12 36Z' fill='%231E2824'/%3E%3Cpath d='M17 37C17 24 23 18 32 18C41 18 47 24 47 37C47 46 41 50 32 50C23 50 17 46 17 37Z' fill='%23FFFDF8'/%3E%3Cpath d='M15 44C21 48 43 48 49 44L47 50C40 53 24 53 17 50L15 44Z' fill='%23FF7A59'/%3E%3Ccircle cx='25' cy='31' r='4' fill='%231E2824'/%3E%3Ccircle cx='39' cy='31' r='4' fill='%231E2824'/%3E%3Ccircle cx='26' cy='30' r='1.5' fill='%23FFF'/%3E%3Ccircle cx='40' cy='30' r='1.5' fill='%23FFF'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="bg-dots" aria-hidden="true"></div>
+  <!-- Ambient Soft Aurora Backdrop -->
+  <div class="aurora" aria-hidden="true">
+    <span class="blob blob-1"></span>
+    <span class="blob blob-2"></span>
+    <span class="blob blob-3"></span>
+  </div>
 
-  <!-- Floating Pill Navbar -->
-  <header class="nav-wrap">
-    <nav class="nav-pill">
-      <a href="#top" class="brand">
-        <span class="mascot-badge" aria-hidden="true">
-          <svg class="pebble-svg pebble-mini" viewBox="0 0 64 64" fill="none">
-            <path d="M12 36C12 20 20 11 32 11C44 11 52 20 52 36C52 48 44 54 32 54C20 54 12 48 12 36Z" fill="#2B2520"/>
-            <path d="M17 37C17 24 23 17 32 17C41 17 47 24 47 37C47 46 41 50 32 50C23 50 17 46 17 37Z" fill="#FFF9F2"/>
-            <!-- Scarf -->
-            <path d="M15 44C21 48 43 48 49 44L47 50C40 53 24 53 17 50L15 44Z" fill="#FF6F3C"/>
-            <rect x="35" y="47" width="7" height="10" rx="3.5" fill="#FF6F3C"/>
-            <!-- Eyes -->
-            <circle cx="25.5" cy="31" r="4" fill="#2B2520"/>
-            <circle cx="38.5" cy="31" r="4" fill="#2B2520"/>
-            <circle class="eye-pupil" cx="26.3" cy="30.2" r="1.5" fill="#FFFFFF"/>
-            <circle class="eye-pupil" cx="39.3" cy="30.2" r="1.5" fill="#FFFFFF"/>
-            <!-- Cheeks -->
-            <ellipse cx="21" cy="36" rx="3" ry="1.8" fill="#FFB8A1" opacity="0.75"/>
-            <ellipse cx="43" cy="36" rx="3" ry="1.8" fill="#FFB8A1" opacity="0.75"/>
-            <!-- Smile -->
-            <path d="M29 36.5C30.4 38.4 33.6 38.4 35 36.5" stroke="#2B2520" stroke-width="2" stroke-linecap="round"/>
+  <!-- Crisp Production Navbar -->
+  <header class="navbar" id="site-header">
+    <div class="nav-inner">
+      <a href="#top" class="brand" aria-label="Blip home">
+        <span class="brand-buddy" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none">
+            <circle cx="19" cy="18" r="8" fill="#1E2824" />
+            <circle cx="45" cy="18" r="8" fill="#1E2824" />
+            <path d="M12 36C12 20 20 12 32 12C44 12 52 20 52 36C52 48 44 54 32 54C20 54 12 48 12 36Z" fill="#1E2824" />
+            <path d="M17 37C17 24 23 18 32 18C41 18 47 24 47 37C47 46 41 50 32 50C23 50 17 46 17 37Z" fill="#FFFDF8" />
+            <path d="M15 44C21 48 43 48 49 44L47 50C40 53 24 53 17 50L15 44Z" fill="#FF7A59" />
+            <circle cx="25.5" cy="31" r="4" fill="#1E2824" />
+            <circle cx="38.5" cy="31" r="4" fill="#1E2824" />
+            <circle cx="26.4" cy="30" r="1.5" fill="#FFFFFF" />
+            <circle cx="39.4" cy="30" r="1.5" fill="#FFFFFF" />
+            <ellipse cx="21" cy="36.5" rx="3" ry="1.8" fill="#FFB8A1" opacity="0.8" />
+            <ellipse cx="43" cy="36.5" rx="3" ry="1.8" fill="#FFB8A1" opacity="0.8" />
+            <path d="M29 36.5C30.4 38.4 33.6 38.4 35 36.5" stroke="#1E2824" stroke-width="2" stroke-linecap="round" />
           </svg>
         </span>
-        <span class="brand-name" id="nav-bot-name">Micro-Tracker</span>
+        <span class="brand-word" id="nav-bot-name">blip</span>
       </a>
 
-      <div class="nav-links">
-        <a href="#playground">Try It</a>
-        <a href="#features">Features</a>
-        <a href="#digest">Sunday Digest</a>
-        <a href="#commands">Commands</a>
-      </div>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#demo">Demo</a>
+        <a href="#how">How it works</a>
+        <a href="#ai">AI Smarts</a>
+        <a href="#recap">Sunday recap</a>
+        <a href="#faq">FAQ</a>
+      </nav>
 
-      <div class="nav-actions">
-        <span class="status-pill" id="live-status" title="Backend connection status">
-          <span class="status-dot"></span>
-          <span id="live-status-text">Live</span>
-        </span>
-        <a href="https://telegram.org/" target="_blank" rel="noopener" class="btn btn-dark btn-sm js-tg-link">
-          Open Bot ↗
+      <div class="nav-right">
+        <a href="https://telegram.org/" target="_blank" rel="noopener" class="btn-nav js-tg-link">
+          <span>Open Telegram</span>
+          <span aria-hidden="true">→</span>
         </a>
+        <button type="button" class="hamburger" id="menu-toggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobile-drawer">
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
       </div>
-    </nav>
+    </div>
+
+    <div class="mobile-drawer" id="mobile-drawer" hidden>
+      <a href="#demo">Demo</a>
+      <a href="#how">How it works</a>
+      <a href="#ai">AI Smarts</a>
+      <a href="#recap">Sunday recap</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://telegram.org/" target="_blank" rel="noopener" class="btn-nav drawer-cta js-tg-link">
+        Open Telegram →
+      </a>
+    </div>
   </header>
 
-  <main id="top" class="container">
-    <!-- Hero Section -->
-    <section class="hero">
-      <div class="hero-copy">
-        <div class="eyebrow">
-          <span class="eyebrow-dot"></span>
-          <span>Zero menus · Zero friction · Just text</span>
-        </div>
-
-        <h1 class="hero-title">
-          Track habits &amp; expenses in the app that’s <span class="title-accent">already open.</span>
-        </h1>
-
-        <p class="hero-sub">
-          Most trackers fail because opening an app and tapping 5 menus is exhausting.
-          Just text <code>auto 140</code>, <code>gym 45m</code>, or <code>walk 5200</code> on Telegram—get
-          instant logging and a crisp Sunday summary.
-        </p>
-
-        <div class="hero-ctas">
-          <a href="https://telegram.org/" target="_blank" rel="noopener" class="btn btn-dark btn-lg js-tg-link">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M21.9 4.3a1.2 1.2 0 0 0-1.2-.1L2.6 11.4a1.1 1.1 0 0 0 .1 2.1l4.8 1.6 1.8 5.4a1 1 0 0 0 1.7.4l2.7-2.6 4.7 3.4a1.2 1.2 0 0 0 1.9-.7l2.9-15.4a1.2 1.2 0 0 0-1.3-1.3Zm-3.8 4.1-7.8 7-.3 3.2-1.2-3.7 9.3-6.5Z"/>
-            </svg>
-            <span id="hero-cta-label">Start on Telegram</span>
-          </a>
-          <a href="#playground" class="btn btn-soft btn-lg">Try live parser ↓</a>
-        </div>
-
-        <!-- Cozy Live Stats Strip -->
-        <div class="hero-stats" aria-label="Live bot statistics">
-          <div class="stat-chip">
-            <span class="stat-val" id="stat-users">—</span>
-            <span class="stat-lbl">Trackers</span>
-          </div>
-          <div class="stat-chip">
-            <span class="stat-val" id="stat-entries">—</span>
-            <span class="stat-lbl">Notes logged</span>
-          </div>
-          <div class="stat-chip">
-            <span class="stat-val" id="stat-parser">Hybrid</span>
-            <span class="stat-lbl" id="stat-parser-lbl">Rules + LLM</span>
-          </div>
-        </div>
+  <main id="top">
+    <!-- Centered Editorial Hero + Dual-Pane Interactive Stage -->
+    <section class="hero wrap">
+      <div class="hero-badge">
+        <span class="badge-spark" aria-hidden="true">✦</span>
+        <span>AI-powered habit &amp; expense buddy on Telegram</span>
       </div>
 
-      <!-- Interactive Telegram Chat Card -->
-      <div class="hero-demo" id="playground">
-        <!-- Cute Companion Buddy perched on card corner -->
-        <div class="perched-buddy" aria-hidden="true" title="Hi! I watch your habits & spend.">
-          <svg class="pebble-svg pebble-hero js-watch-cursor" viewBox="0 0 120 112" fill="none">
-            <!-- Soft shadow -->
-            <ellipse cx="60" cy="100" rx="38" ry="8" fill="#1E1A16" opacity="0.08"/>
-            <!-- Ears -->
-            <circle cx="32" cy="27" r="14" fill="#2B2520"/>
-            <circle cx="88" cy="27" r="14" fill="#2B2520"/>
-            <circle cx="32" cy="27" r="7" fill="#50443B"/>
-            <circle cx="88" cy="27" r="7" fill="#50443B"/>
-            <!-- Body -->
-            <path d="M18 64C18 33 34 19 60 19C86 19 102 33 102 64C102 89 87 99 60 99C33 99 18 89 18 64Z" fill="#2B2520"/>
-            <path d="M27 64C27 39 40 29 60 29C80 29 93 39 93 64C93 83 82 91 60 91C38 91 27 83 27 64Z" fill="#FFF9F2"/>
-            <!-- Warm Scarf -->
-            <path d="M23 76C35 84 85 84 97 76L94 87C81 94 39 94 26 87L23 76Z" fill="#FF6F3C"/>
-            <path d="M70 83L84 81L86 101C86.3 104 83.8 106 81 106H75C72.2 106 70 103.8 70 101V83Z" fill="#FF6F3C"/>
-            <rect x="70" y="96" width="16" height="4" rx="2" fill="#FFD1B8"/>
-            <!-- Eye sockets -->
-            <ellipse cx="44" cy="54" rx="11" ry="12" transform="rotate(-8 44 54)" fill="#2B2520"/>
-            <ellipse cx="76" cy="54" rx="11" ry="12" transform="rotate(8 76 54)" fill="#2B2520"/>
-            <!-- Pupils that follow cursor -->
-            <g class="eye-group">
-              <circle class="js-pupil" data-cx="45" data-cy="53" cx="45" cy="53" r="4.3" fill="#FFFFFF"/>
-              <circle class="js-pupil-tiny" data-cx="42.5" data-cy="57" cx="42.5" cy="57" r="1.5" fill="#FFFFFF" opacity="0.7"/>
+      <h1 class="hero-heading">
+        Your day, logged in <span class="underline-pop">one text.</span>
+      </h1>
+
+      <p class="hero-lead">
+        No dashboards to maintain. No five-tap forms. Just message
+        <strong>“auto 140”</strong>, <strong>“gym 45m”</strong>, or everyday sentences—Blip
+        sorts it with AI and sends one calm Sunday recap.
+      </p>
+
+      <div class="hero-actions">
+        <a href="https://telegram.org/" target="_blank" rel="noopener" class="btn-primary js-tg-link">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M21.9 4.3a1.2 1.2 0 0 0-1.2-.1L2.6 11.4a1.1 1.1 0 0 0 .1 2.1l4.8 1.6 1.8 5.4a1 1 0 0 0 1.7.4l2.7-2.6 4.7 3.4a1.2 1.2 0 0 0 1.9-.7l2.9-15.4a1.2 1.2 0 0 0-1.3-1.3Zm-3.8 4.1-7.8 7-.3 3.2-1.2-3.7 9.3-6.5Z"/>
+          </svg>
+          <span id="hero-cta-label">Start free on Telegram</span>
+        </a>
+        <a href="#demo" class="btn-ghost">Try live demo ↓</a>
+      </div>
+
+      <!-- Dual-Pane Interactive Stage with Cute Character Peeking Over Top -->
+      <div class="stage-wrap" id="demo">
+        <div class="stage-buddy" id="buddy-trigger" aria-hidden="true" title="Hey! Drop a note below.">
+          <svg class="buddy-svg" viewBox="0 0 120 112" fill="none">
+            <ellipse cx="60" cy="100" rx="38" ry="8" fill="#13162B" opacity="0.1" />
+            <circle cx="32" cy="27" r="14" fill="#1E2824" />
+            <circle cx="88" cy="27" r="14" fill="#1E2824" />
+            <circle cx="32" cy="27" r="7" fill="#465750" />
+            <circle cx="88" cy="27" r="7" fill="#465750" />
+            <path d="M18 64C18 33 34 19 60 19C86 19 102 33 102 64C102 89 87 99 60 99C33 99 18 89 18 64Z" fill="#1E2824" />
+            <path d="M27 64C27 39 40 29 60 29C80 29 93 39 93 64C93 83 82 91 60 91C38 91 27 83 27 64Z" fill="#FFFDF8" />
+            <path d="M23 76C35 84 85 84 97 76L94 87C81 94 39 94 26 87L23 76Z" fill="#FF7A59" />
+            <path d="M70 83L84 81L86 101C86.3 104 83.8 106 81 106H75C72.2 106 70 103.8 70 101V83Z" fill="#FF7A59" />
+            <rect x="70" y="96" width="16" height="4" rx="2" fill="#FFD6CB" />
+            <ellipse cx="44" cy="54" rx="11" ry="12" transform="rotate(-8 44 54)" fill="#1E2824" />
+            <ellipse cx="76" cy="54" rx="11" ry="12" transform="rotate(8 76 54)" fill="#1E2824" />
+            <g>
+              <circle class="js-pupil" data-cx="45" data-cy="53" cx="45" cy="53" r="4.3" fill="#FFFFFF" />
+              <circle class="js-pupil-tiny" data-cx="42.5" data-cy="57" cx="42.5" cy="57" r="1.5" fill="#FFFFFF" opacity="0.7" />
             </g>
-            <g class="eye-group">
-              <circle class="js-pupil" data-cx="77" data-cy="53" cx="77" cy="53" r="4.3" fill="#FFFFFF"/>
-              <circle class="js-pupil-tiny" data-cx="74.5" data-cy="57" cx="74.5" cy="57" r="1.5" fill="#FFFFFF" opacity="0.7"/>
+            <g>
+              <circle class="js-pupil" data-cx="77" data-cy="53" cx="77" cy="53" r="4.3" fill="#FFFFFF" />
+              <circle class="js-pupil-tiny" data-cx="74.5" data-cy="57" cx="74.5" cy="57" r="1.5" fill="#FFFFFF" opacity="0.7" />
             </g>
-            <!-- Nose & smile -->
-            <ellipse cx="60" cy="63" rx="4.5" ry="3.2" fill="#2B2520"/>
-            <path d="M54 68.5C56 72 64 72 66 68.5" stroke="#2B2520" stroke-width="2.6" stroke-linecap="round"/>
-            <!-- Blush -->
-            <ellipse cx="35" cy="67" rx="5.5" ry="3" fill="#FFB8A1" opacity="0.8"/>
-            <ellipse cx="85" cy="67" rx="5.5" ry="3" fill="#FFB8A1" opacity="0.8"/>
-            <!-- Tiny waving paw -->
-            <ellipse cx="20" cy="70" rx="8" ry="6" transform="rotate(-24 20 70)" fill="#2B2520"/>
+            <ellipse cx="60" cy="63" rx="4.5" ry="3.2" fill="#1E2824" />
+            <path d="M54 68.5C56 72 64 72 66 68.5" stroke="#1E2824" stroke-width="2.6" stroke-linecap="round" />
+            <ellipse cx="35" cy="67" rx="5.5" ry="3" fill="#FFB8A1" opacity="0.82" />
+            <ellipse cx="85" cy="67" rx="5.5" ry="3" fill="#FFB8A1" opacity="0.82" />
+            <ellipse cx="20" cy="70" rx="8" ry="6" transform="rotate(-24 20 70)" fill="#1E2824" />
           </svg>
         </div>
 
-        <div class="phone-card">
-          <div class="phone-topbar">
-            <div class="phone-contact">
-              <span class="contact-avatar">✦</span>
-              <div>
-                <div class="contact-name" id="demo-bot-name">Micro-Tracker</div>
-                <div class="contact-sub" id="demo-bot-handle">interactive live demo</div>
+        <div class="stage-card">
+          <!-- Left: Live Chat -->
+          <div class="stage-chat">
+            <div class="pane-head">
+              <div class="chat-identity">
+                <span class="chat-dot-online"></span>
+                <strong id="demo-bot-name">Blip</strong>
+                <span class="chat-handle" id="demo-bot-handle">Live interactive preview</span>
               </div>
             </div>
-            <div class="session-pills">
-              <span class="mini-tally spend" id="tally-spend">₹0</span>
-              <span class="mini-tally habit" id="tally-habits">0 habits</span>
+
+            <div class="chat-messages" id="chat-feed" aria-live="polite">
+              <div class="msg msg-bot">
+                Hey! Try dropping a quick note below—like <strong>auto 140</strong>, <strong>gym 45m</strong>, or a casual sentence.
+              </div>
             </div>
-          </div>
 
-          <div class="chat-feed" id="chat-feed" aria-live="polite">
-            <div class="bubble bubble-bot">
-              Send any short note below to test the real parser. Try <strong>auto 140</strong>, <strong>gym 45m</strong>, or a full sentence!
+            <div class="sample-row" aria-label="Example notes">
+              <button type="button" class="sample-chip" data-sample="auto 140">auto 140</button>
+              <button type="button" class="sample-chip" data-sample="gym 45m">gym 45m</button>
+              <button type="button" class="sample-chip" data-sample="walk 5200">walk 5200</button>
+              <button type="button" class="sample-chip" data-sample="coffee 120, read 20 pages">coffee 120, read 20p</button>
+              <button type="button" class="sample-chip" data-sample="spent 480 on dinner">spent 480 on dinner</button>
             </div>
+
+            <form class="composer" id="demo-form">
+              <input
+                type="text"
+                id="demo-input"
+                placeholder='Type "chai 25" or "sleep 7.5h"...'
+                autocomplete="off"
+                maxlength="300"
+              />
+              <button type="submit" class="send-circle" id="demo-send" aria-label="Send note">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </button>
+            </form>
           </div>
 
-          <div class="quick-chips" aria-label="Example notes">
-            <button type="button" class="chip" data-sample="auto 140">auto 140</button>
-            <button type="button" class="chip" data-sample="gym 45m">gym 45m</button>
-            <button type="button" class="chip" data-sample="walk 5200">walk 5200</button>
-            <button type="button" class="chip" data-sample="coffee 120, read 20 pages">coffee 120, read 20p</button>
-            <button type="button" class="chip" data-sample="spent 480 on dinner">spent 480 on dinner</button>
-          </div>
+          <!-- Right: Live Snapshot Sidebar -->
+          <aside class="stage-live">
+            <div class="live-label">This session</div>
 
-          <form class="chat-composer" id="demo-form">
-            <input
-              type="text"
-              id="demo-input"
-              placeholder='Try "chai 25" or "sleep 7.5h"...'
-              autocomplete="off"
-              maxlength="300"
-            />
-            <button type="submit" class="send-btn" id="demo-send" aria-label="Send note">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
-              </svg>
-            </button>
-          </form>
+            <div class="metric-grid">
+              <div class="metric-box metric-peach">
+                <span class="metric-k">Total spent</span>
+                <span class="metric-v" id="tally-spend">₹0</span>
+              </div>
+              <div class="metric-box metric-mint">
+                <span class="metric-k">Habits logged</span>
+                <span class="metric-v" id="tally-habits">0</span>
+              </div>
+            </div>
+
+            <div class="captured-box">
+              <div class="captured-title">Categories spotted</div>
+              <div class="captured-tags" id="live-categories">
+                <span class="empty-hint">Send a message to see them appear live</span>
+              </div>
+            </div>
+
+            <div class="buddy-caption" id="buddy-caption">
+              Ready when you are—try tapping any chip on the left!
+            </div>
+
+            <div class="community-line">
+              <span><strong id="stat-users">—</strong> tracking</span>
+              <span class="sep">·</span>
+              <span><strong id="stat-entries">—</strong> moments logged</span>
+            </div>
+          </aside>
         </div>
       </div>
     </section>
 
-    <!-- Bento Features Section -->
-    <section class="section" id="features">
-      <div class="section-head">
-        <span class="section-kicker">Why it sticks</span>
-        <h2>Built like a tiny companion, not a spreadsheet.</h2>
-        <p>Everything you need to build consistency—and nothing that gets in the way.</p>
+    <!-- Visual 3-Step Strip -->
+    <section class="section wrap" id="how">
+      <div class="section-intro">
+        <span class="kicker">How it works</span>
+        <h2>Built around habits you already have.</h2>
+        <p>You open Telegram dozens of times a day. Now logging takes less time than checking a notification.</p>
       </div>
 
-      <div class="bento-grid">
-        <article class="bento-card bento-wide">
-          <div class="icon-tile tile-coral">💬</div>
-          <h3>Zero-friction chat logging</h3>
-          <p>Drop a single note or paste a whole day’s list at once. Multiline, comma-separated, symbols, or plain words—it just works.</p>
-          <div class="ticker-pills">
-            <span>chai 20</span>
-            <span>uber 280</span>
-            <span>gym 45m</span>
-            <span>walk 5,200</span>
-            <span>read 20 pages</span>
-            <span>sleep 7.5h</span>
-            <span>meditated</span>
+      <div class="story-grid">
+        <article class="story-card story-blue">
+          <div class="story-visual">
+            <div class="mini-ui-pill">👋 /start</div>
           </div>
+          <div class="story-num">Step 1</div>
+          <h3>Tap Start in Telegram</h3>
+          <p>No sign-up form, no password, no new app to download. Your private chat opens instantly.</p>
         </article>
 
-        <article class="bento-card">
-          <div class="icon-tile tile-lavender">⚡</div>
-          <h3>Hybrid Rules + LLM</h3>
-          <p>Structured notes resolve locally in <strong>&lt;1 ms</strong> at zero cost. Conversational notes fall back to your OpenRouter free model.</p>
-          <div class="badge-pair">
-            <span class="tag tag-rule">⚡ rule · 0ms</span>
-            <span class="tag tag-llm">✨ llm fallback</span>
+        <article class="story-card story-peach">
+          <div class="story-visual">
+            <div class="mini-ui-stack">
+              <span>auto 140</span>
+              <span>gym 45m</span>
+              <span>walk 5,200</span>
+            </div>
           </div>
+          <div class="story-num">Step 2</div>
+          <h3>Text your day naturally</h3>
+          <p>Drop short notes or relaxed sentences anytime. Send one item or a whole batch in a single message.</p>
         </article>
 
-        <article class="bento-card">
-          <div class="icon-tile tile-amber">☀️</div>
-          <h3>Crisp Sunday Summary</h3>
-          <p>Every Sunday at 8 PM in your local timezone: total spend, vs. last week delta, budget bar, and 7-day habit dots.</p>
-          <div class="mini-dots-row" aria-hidden="true">
-            <span class="dot on"></span><span class="dot on"></span><span class="dot"></span>
-            <span class="dot on"></span><span class="dot on"></span><span class="dot on"></span>
-            <span class="dot"></span>
+        <article class="story-card story-mint">
+          <div class="story-visual">
+            <div class="mini-ui-dots">
+              <i class="on"></i><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i>
+            </div>
+            <span class="mini-ui-sub">Sunday · 8:00 PM</span>
           </div>
-        </article>
-
-        <article class="bento-card">
-          <div class="icon-tile tile-mint">↩️</div>
-          <h3>Oops-proof Undo</h3>
-          <p>Typed <code>auto 1400</code> instead of <code>140</code>? Just reply <code>/undo</code> or <code>/delete &lt;id&gt;</code> right in chat.</p>
-        </article>
-
-        <article class="bento-card">
-          <div class="icon-tile tile-sky">👥</div>
-          <h3>Share with friends</h3>
-          <p>Every Telegram user gets their own isolated PostgreSQL records, currency, timezone, and weekly budget automatically.</p>
-        </article>
-
-        <article class="bento-card">
-          <div class="icon-tile tile-sand">🐳</div>
-          <h3>Self-host in one command</h3>
-          <p>FastAPI + SQLAlchemy 2.0 + PostgreSQL + Telegram long polling. No ngrok or public HTTPS needed to get started.</p>
+          <div class="story-num">Step 3</div>
+          <h3>Unwind with your recap</h3>
+          <p>Every Sunday evening, Blip wraps up your spending, budget progress, and habit streaks in one calm note.</p>
         </article>
       </div>
     </section>
 
-    <!-- Sunday Digest Preview -->
-    <section class="section" id="digest">
-      <div class="section-head">
-        <span class="section-kicker">Sunday · 8:00 PM local</span>
-        <h2>One calm digest instead of daily guilt.</h2>
-        <p>Preview how your weekly summary adapts to different weeks.</p>
-      </div>
-
-      <div class="preset-tabs" role="tablist" aria-label="Sample week presets">
-        <button type="button" class="preset-tab active" data-preset="balanced" role="tab" aria-selected="true">Balanced Week</button>
-        <button type="button" class="preset-tab" data-preset="fitness" role="tab" aria-selected="false">Fitness Sprint</button>
-        <button type="button" class="preset-tab" data-preset="spend" role="tab" aria-selected="false">Weekend Outing</button>
-      </div>
-
-      <div class="digest-split">
-        <!-- Telegram Bubble Preview -->
-        <div class="digest-telegram-card">
-          <div class="digest-card-label">What arrives in Telegram</div>
-          <pre class="tg-digest-bubble" id="digest-raw"></pre>
+    <!-- AI Smarts Alternating Spotlight -->
+    <section class="section wrap" id="ai">
+      <div class="spotlight">
+        <div class="spotlight-copy">
+          <span class="kicker">AI-driven understanding</span>
+          <h2>Stop memorizing rigid tracker formats.</h2>
+          <p>
+            Short memos like <strong>“chai 20”</strong> or <strong>“run 30m”</strong> log in a heartbeat.
+            And when life gets wordy—like <em>“grabbed lunch and a cab for 320”</em>—Blip’s AI understands
+            what you meant and files it cleanly under the right category.
+          </p>
+          <ul class="check-list">
+            <li>Automatically separates spending from habits</li>
+            <li>Converts hours, steps, pages, and currencies smoothly</li>
+            <li>Instant <strong>/undo</strong> whenever you mistype a number</li>
+          </ul>
         </div>
 
-        <!-- Cozy Visual Breakdown Card -->
-        <div class="digest-visual-card">
-          <div class="visual-top">
+        <div class="spotlight-visual">
+          <div class="transform-card">
+            <div class="t-row">
+              <span class="t-in">“grabbed coffee &amp; croissant for 240”</span>
+              <span class="t-arrow">↓</span>
+              <div class="t-out">
+                <span class="t-badge food">Food · ₹240</span>
+                <span class="t-ai">✨ AI understood</span>
+              </div>
+            </div>
+            <div class="t-row">
+              <span class="t-in">“did 45 mins at the gym”</span>
+              <span class="t-arrow">↓</span>
+              <div class="t-out">
+                <span class="t-badge fit">Fitness · 45 min</span>
+                <span class="t-ai">✨ AI understood</span>
+              </div>
+            </div>
+            <div class="t-row">
+              <span class="t-in">“auto 140”</span>
+              <span class="t-arrow">↓</span>
+              <div class="t-out">
+                <span class="t-badge move">Transport · ₹140</span>
+                <span class="t-fast">Instant match</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact 4-Perk Bar -->
+      <div class="perks-strip">
+        <div class="perk">
+          <span class="perk-icon">↩️</span>
+          <div>
+            <strong>One-tap undo</strong>
+            <p>Fix typos right in chat with /undo.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">🔒</span>
+          <div>
+            <strong>Private by default</strong>
+            <p>Your history stays strictly in your chat.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">🌍</span>
+          <div>
+            <strong>Any currency</strong>
+            <p>Track in ₹, $, €, £, and more.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">🕰️</span>
+          <div>
+            <strong>Your timezone</strong>
+            <p>Sunday recaps arrive right at 8 PM local.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sunday Recap Interactive Showcase -->
+    <section class="section wrap" id="recap">
+      <div class="section-intro">
+        <span class="kicker">Sunday recap</span>
+        <h2>Clarity once a week, zero guilt daily.</h2>
+        <p>Switch between sample weeks to see how Blip adapts to your rhythm.</p>
+      </div>
+
+      <div class="recap-tabs" role="tablist" aria-label="Sample weeks">
+        <button type="button" class="recap-tab active" data-preset="balanced" role="tab" aria-selected="true">Balanced</button>
+        <button type="button" class="recap-tab" data-preset="fitness" role="tab" aria-selected="false">Active Week</button>
+        <button type="button" class="recap-tab" data-preset="spend" role="tab" aria-selected="false">Big Weekend</button>
+      </div>
+
+      <div class="recap-board">
+        <div class="recap-visual">
+          <div class="recap-top">
             <div>
-              <div class="digest-card-label" id="digest-dates">28 Dec – 03 Jan</div>
-              <div class="visual-total" id="digest-total">₹2,480</div>
+              <span class="recap-dates" id="digest-dates">28 Dec – 03 Jan</span>
+              <div class="recap-total" id="digest-total">₹2,480</div>
             </div>
-            <span class="delta-pill" id="digest-delta">-12% vs last wk</span>
+            <span class="recap-delta" id="digest-delta">-12% vs last wk</span>
           </div>
 
-          <div class="budget-block">
-            <div class="budget-meta">
-              <span>Weekly Budget</span>
+          <div class="recap-budget">
+            <div class="budget-row">
+              <span>Weekly goal</span>
               <span id="digest-budget-label">₹2,480 / ₹5,000 (50%)</span>
             </div>
-            <div class="bar-track">
-              <div class="bar-fill" id="digest-budget-fill" style="width: 50%"></div>
+            <div class="track">
+              <div class="fill" id="digest-budget-fill" style="width: 50%"></div>
             </div>
           </div>
 
-          <div class="cat-bars" id="digest-categories"></div>
+          <div class="cat-list" id="digest-categories"></div>
 
-          <div class="habits-preview">
-            <div class="habits-header">
-              <span>Habits (Mon → Sun)</span>
-              <span class="day-letters">M T W T F S S</span>
+          <div class="habits-block">
+            <div class="habits-top">
+              <span>Weekly consistency</span>
+              <span class="week-letters">M T W T F S S</span>
             </div>
             <div id="digest-habits"></div>
           </div>
         </div>
+
+        <div class="recap-message">
+          <div class="recap-msg-label">Sent straight to Telegram</div>
+          <pre class="recap-pre" id="digest-raw"></pre>
+        </div>
       </div>
     </section>
 
-    <!-- Commands Cheat Sheet -->
-    <section class="section" id="commands">
-      <div class="section-head">
-        <span class="section-kicker">Commands</span>
-        <h2>Simple commands, click to copy.</h2>
+    <!-- Chat Shortcuts Strip -->
+    <section class="section wrap" id="shortcuts">
+      <div class="section-intro compact">
+        <span class="kicker">Quick shortcuts</span>
+        <h2>Tap to copy any chat command.</h2>
       </div>
 
-      <div class="commands-grid">
-        <button type="button" class="cmd-card" data-copy="/today">
-          <code>/today</code>
-          <span>Today’s spending &amp; habits with IDs</span>
-        </button>
-        <button type="button" class="cmd-card" data-copy="/week">
-          <code>/week</code>
-          <span>Preview your Sunday summary anytime</span>
-        </button>
-        <button type="button" class="cmd-card" data-copy="/undo">
-          <code>/undo</code>
-          <span>Remove the last logged entry</span>
-        </button>
-        <button type="button" class="cmd-card" data-copy="/delete 12">
-          <code>/delete 12</code>
-          <span>Delete a specific entry by ID</span>
-        </button>
-        <button type="button" class="cmd-card" data-copy="/budget 5000">
-          <code>/budget 5000</code>
-          <span>Set or clear weekly spending cap</span>
-        </button>
-        <button type="button" class="cmd-card" data-copy="/currency INR">
-          <code>/currency INR</code>
-          <span>Choose INR, USD, EUR, or GBP</span>
-        </button>
-        <button type="button" class="cmd-card" data-copy="/tz Asia/Kolkata">
-          <code>/tz Asia/Kolkata</code>
-          <span>Set timezone for Sunday 8 PM</span>
-        </button>
-        <button type="button" class="cmd-card" data-copy="/digest off">
-          <code>/digest off</code>
-          <span>Pause or resume Sunday digest</span>
-        </button>
+      <div class="shortcut-pills">
+        <button type="button" class="s-pill" data-copy="/today"><strong>/today</strong> Today’s snapshot</button>
+        <button type="button" class="s-pill" data-copy="/week"><strong>/week</strong> Preview Sunday recap</button>
+        <button type="button" class="s-pill" data-copy="/undo"><strong>/undo</strong> Remove last note</button>
+        <button type="button" class="s-pill" data-copy="/budget 5000"><strong>/budget 5000</strong> Weekly goal</button>
+        <button type="button" class="s-pill" data-copy="/currency USD"><strong>/currency USD</strong> Change currency</button>
+        <button type="button" class="s-pill" data-copy="/tz Asia/Kolkata"><strong>/tz Asia/Kolkata</strong> Local time</button>
+        <button type="button" class="s-pill" data-copy="/digest off"><strong>/digest off</strong> Pause Sundays</button>
+        <button type="button" class="s-pill" data-copy="/help"><strong>/help</strong> Quick tips</button>
       </div>
     </section>
 
-    <!-- Bottom CTA -->
-    <section class="cta-banner">
-      <div class="cta-copy">
-        <h2>Ready to drop the bloated tracker apps?</h2>
-        <p>Start logging in 5 seconds—and share the link with friends so everyone gets their own private tracker.</p>
+    <!-- Two-Column Editorial FAQ -->
+    <section class="section wrap" id="faq">
+      <div class="faq-layout">
+        <div class="faq-aside">
+          <span class="kicker">FAQ</span>
+          <h2>Questions, answered simply.</h2>
+          <p>Everything you might wonder before sending your very first note to Blip.</p>
+          <div class="faq-buddy" aria-hidden="true">
+            <svg class="buddy-svg-sm" viewBox="0 0 120 112" fill="none">
+              <circle cx="32" cy="27" r="14" fill="#1E2824" />
+              <circle cx="88" cy="27" r="14" fill="#1E2824" />
+              <path d="M18 64C18 33 34 19 60 19C86 19 102 33 102 64C102 89 87 99 60 99C33 99 18 89 18 64Z" fill="#1E2824" />
+              <path d="M27 64C27 39 40 29 60 29C80 29 93 39 93 64C93 83 82 91 60 91C38 91 27 83 27 64Z" fill="#FFFDF8" />
+              <path d="M23 76C35 84 85 84 97 76L94 87C81 94 39 94 26 87L23 76Z" fill="#FF7A59" />
+              <ellipse cx="44" cy="54" rx="11" ry="12" transform="rotate(-8 44 54)" fill="#1E2824" />
+              <ellipse cx="76" cy="54" rx="11" ry="12" transform="rotate(8 76 54)" fill="#1E2824" />
+              <circle class="js-pupil" data-cx="45" data-cy="53" cx="45" cy="53" r="4.3" fill="#FFFFFF" />
+              <circle class="js-pupil" data-cx="77" data-cy="53" cx="77" cy="53" r="4.3" fill="#FFFFFF" />
+              <ellipse cx="60" cy="63" rx="4.5" ry="3.2" fill="#1E2824" />
+              <path d="M54 68.5C56 72 64 72 66 68.5" stroke="#1E2824" stroke-width="2.6" stroke-linecap="round" />
+              <ellipse cx="35" cy="67" rx="5.5" ry="3" fill="#FFB8A1" opacity="0.82" />
+              <ellipse cx="85" cy="67" rx="5.5" ry="3" fill="#FFB8A1" opacity="0.82" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="faq-stack">
+          <details class="faq-card" open>
+            <summary>Do I need to remember exact keywords?</summary>
+            <p>Nope! Short texts like “auto 140” or “gym 45m” work immediately, and Blip’s AI understands natural everyday messages whenever you type more casually.</p>
+          </details>
+          <details class="faq-card">
+            <summary>Can I share Blip with friends or family?</summary>
+            <p>Yes—just send them the Telegram link. Everyone gets their own private log, currency, timezone, weekly budget, and Sunday recap.</p>
+          </details>
+          <details class="faq-card">
+            <summary>How do I fix a typo or wrong amount?</summary>
+            <p>Send <strong>/undo</strong> to erase the last note immediately, or send <strong>/today</strong> to see everything you logged today and remove any item.</p>
+          </details>
+          <details class="faq-card">
+            <summary>Can I pause the Sunday summary?</summary>
+            <p>Anytime. Send <strong>/digest off</strong> to pause it and <strong>/digest on</strong> when you’re ready to bring it back. Use <strong>/tz</strong> to keep it synced to your local time.</p>
+          </details>
+          <details class="faq-card">
+            <summary>Is my tracking data private?</summary>
+            <p>Yes. Your logs belong strictly to your personal Telegram chat. There are no ads, public profiles, or social feeds.</p>
+          </details>
+        </div>
       </div>
-      <div class="cta-actions">
-        <a href="https://telegram.org/" target="_blank" rel="noopener" class="btn btn-dark btn-lg js-tg-link">
-          <span id="bottom-cta-label">Open in Telegram ↗</span>
-        </a>
-        <button type="button" class="btn btn-soft btn-lg" id="copy-invite-btn">Copy bot link</button>
+    </section>
+
+    <!-- Full-Impact Dark Indigo CTA Band -->
+    <section class="wrap cta-section">
+      <div class="cta-band">
+        <div class="cta-glow" aria-hidden="true"></div>
+        <div class="cta-text">
+          <h2>Ready to try a calmer way to track?</h2>
+          <p>Open Blip on Telegram, send one note, and let your first Sunday recap do the rest.</p>
+        </div>
+        <div class="cta-btns">
+          <a href="https://telegram.org/" target="_blank" rel="noopener" class="btn-light js-tg-link">
+            <span id="bottom-cta-label">Start on Telegram →</span>
+          </a>
+          <button type="button" class="btn-outline-light" id="copy-invite-btn">Copy share link</button>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="footer container">
-    <div class="footer-left">
-      <strong id="footer-bot-name">Micro-Tracker</strong>
-      <span>· FastAPI + PostgreSQL + Telegram Bot</span>
-    </div>
-    <div class="footer-right">
-      <a href="/docs">API Docs</a>
-      <a href="/health">Health</a>
-      <a href="/api/v1/public/info">Public Status</a>
+  <!-- Standard Production Multi-Column Footer -->
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-about">
+          <a href="#top" class="footer-brand">
+            <span class="brand-buddy sm" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none">
+                <circle cx="19" cy="18" r="8" fill="#1E2824" />
+                <circle cx="45" cy="18" r="8" fill="#1E2824" />
+                <path d="M12 36C12 20 20 12 32 12C44 12 52 20 52 36C52 48 44 54 32 54C20 54 12 48 12 36Z" fill="#1E2824" />
+                <path d="M17 37C17 24 23 18 32 18C41 18 47 24 47 37C47 46 41 50 32 50C23 50 17 46 17 37Z" fill="#FFFDF8" />
+                <path d="M15 44C21 48 43 48 49 44L47 50C40 53 24 53 17 50L15 44Z" fill="#FF7A59" />
+                <circle cx="25.5" cy="31" r="4" fill="#1E2824" />
+                <circle cx="38.5" cy="31" r="4" fill="#1E2824" />
+                <circle cx="26.4" cy="30" r="1.5" fill="#FFFFFF" />
+                <circle cx="39.4" cy="30" r="1.5" fill="#FFFFFF" />
+                <path d="M29 36.5C30.4 38.4 33.6 38.4 35 36.5" stroke="#1E2824" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </span>
+            <span id="footer-bot-name">blip</span>
+          </a>
+          <p>Your cozy, AI-powered habit &amp; expense buddy inside Telegram. Text your day, unwind on Sunday.</p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Explore</h4>
+          <a href="#demo">Live demo</a>
+          <a href="#how">How it works</a>
+          <a href="#ai">AI smarts</a>
+          <a href="#recap">Sunday recap</a>
+        </div>
+
+        <div class="footer-col">
+          <h4>Support</h4>
+          <a href="#shortcuts">Chat shortcuts</a>
+          <a href="#faq">FAQ</a>
+          <a href="https://telegram.org/" target="_blank" rel="noopener" class="js-tg-link">Open on Telegram</a>
+        </div>
+
+        <div class="footer-col">
+          <h4>Privacy Promise</h4>
+          <p class="footer-promise">Private to your chat. No ads, no social feeds, no nagging reminders—just one thoughtful weekly recap.</p>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 <strong id="footer-copy-name">Blip</strong>. Made for calm, effortless tracking.</span>
+        <span class="sys-status" id="live-status">
+          <span class="sys-dot"></span>
+          <span id="live-status-text">All systems operational</span>
+        </span>
+      </div>
     </div>
   </footer>
 
