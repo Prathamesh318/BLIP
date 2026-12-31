@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.bot.delivery import deliver_bot_reply
 from app.bot.telegram_client import normalize_webhook_secret
+from app.parser.dates import extract_relative_date
 from app.scheduler.recurring_job import run_recurring_dispatch
 from app.scheduler.sunday_job import run_sunday_summary_dispatch
 from app.summary.service import build_weekly_summary, format_weekly_summary
@@ -20,6 +21,7 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 class ParseRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=1000)
     default_currency: str = Field(default="INR", min_length=3, max_length=5)
+    timezone: str = Field(default="Asia/Kolkata", min_length=1, max_length=64)
 
 
 class ParsedEntryDTO(BaseModel):
@@ -38,6 +40,7 @@ class ParseResponse(BaseModel):
     entries: list[ParsedEntryDTO]
     unparsed_segments: list[str]
     used_llm: bool
+    date_label: str | None = None
 
 
 def create_router() -> APIRouter:
@@ -117,8 +120,15 @@ def create_router() -> APIRouter:
 
     @router.post("/api/v1/parse", response_model=ParseResponse)
     async def preview_parse(request: Request, body: ParseRequest) -> ParseResponse:
+        from datetime import datetime, timezone
+
         parser = request.app.state.parser
-        res = await parser.parse(body.text, default_currency=body.default_currency)
+        date_info = extract_relative_date(
+            body.text, datetime.now(timezone.utc), body.timezone
+        )
+        res = await parser.parse(
+            date_info.cleaned_text, default_currency=body.default_currency
+        )
         return ParseResponse(
             entries=[
                 ParsedEntryDTO(
@@ -136,6 +146,7 @@ def create_router() -> APIRouter:
             ],
             unparsed_segments=res.unparsed_segments,
             used_llm=res.used_llm,
+            date_label=date_info.date_label,
         )
 
     @router.get("/api/v1/users/{telegram_user_id}/summary")
