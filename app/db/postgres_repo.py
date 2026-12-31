@@ -307,6 +307,38 @@ class PostgresRepository:
             await session.commit()
             return entry
 
+    async def update_entry(
+        self,
+        user_id: int,
+        entry_id: int,
+        *,
+        item: str | None = None,
+        category: str | None = None,
+        amount: Decimal | None | Any = _UNSET,
+        value: float | None | Any = _UNSET,
+    ) -> LogEntry | None:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(LogEntryRow).where(
+                    LogEntryRow.user_id == user_id,
+                    LogEntryRow.id == entry_id,
+                )
+            )
+            row = result.scalar_one_or_none()
+            if row is None:
+                return None
+            if item is not None:
+                row.item = item.strip().lower()[:64]
+            if category is not None:
+                row.category = category.strip().lower()[:32]
+            if amount is not _UNSET:
+                row.amount = amount
+            if value is not _UNSET:
+                row.value = value
+            await session.commit()
+            await session.refresh(row)
+            return _row_to_entry(row)
+
     async def has_summary_delivery(self, user_id: int, week_start: date) -> bool:
         async with self._session_factory() as session:
             result = await session.execute(
