@@ -506,3 +506,38 @@ def format_today_snapshot(
             lines.append(f"• #{h.id} {h.item}: {val_str}")
 
     return "\n".join(lines)
+
+
+def compute_habit_streaks(
+    entries: list[LogEntry],
+    tz_name: str,
+    reference_utc: datetime,
+) -> dict[str, int]:
+    """Compute active consecutive-day streak per habit (counting back from today or yesterday)."""
+    if reference_utc.tzinfo is None:
+        reference_utc = reference_utc.replace(tzinfo=timezone.utc)
+    tz = safe_zoneinfo(tz_name)
+    local_today = reference_utc.astimezone(tz).date()
+
+    days_by_habit: dict[str, set[date]] = defaultdict(set)
+    for e in entries:
+        if e.kind == "habit":
+            days_by_habit[e.item].add(e.occurred_at.astimezone(tz).date())
+
+    streaks: dict[str, int] = {}
+    for item, active_days in days_by_habit.items():
+        if local_today in active_days:
+            cursor = local_today
+        elif (local_today - timedelta(days=1)) in active_days:
+            cursor = local_today - timedelta(days=1)
+        else:
+            continue
+
+        count = 0
+        while cursor in active_days:
+            count += 1
+            cursor -= timedelta(days=1)
+        if count > 0:
+            streaks[item] = count
+
+    return streaks
