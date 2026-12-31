@@ -82,3 +82,36 @@ CREATE TABLE IF NOT EXISTS user_aliases (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_user_aliases_user_key UNIQUE (user_id, alias_key)
 );
+
+CREATE TABLE IF NOT EXISTS group_members (
+    id SERIAL PRIMARY KEY,
+    group_chat_id BIGINT NOT NULL,
+    telegram_user_id BIGINT NOT NULL,
+    display_name VARCHAR(128) NOT NULL,
+    joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_group_member UNIQUE (group_chat_id, telegram_user_id)
+);
+
+CREATE INDEX IF NOT EXISTS ix_group_members_chat
+    ON group_members(group_chat_id);
+
+CREATE TABLE IF NOT EXISTS group_entries (
+    id SERIAL PRIMARY KEY,
+    group_chat_id BIGINT NOT NULL,
+    group_title VARCHAR(128),
+    paid_by_tg_id BIGINT NOT NULL,
+    paid_by_name VARCHAR(128) NOT NULL,
+    kind VARCHAR(16) NOT NULL,
+    raw_text TEXT NOT NULL,
+    item VARCHAR(64) NOT NULL,
+    category VARCHAR(32) NOT NULL,
+    amount NUMERIC(12, 2),
+    currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+    value DOUBLE PRECISION,
+    unit VARCHAR(16),
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ix_group_entries_chat_occurred
+    ON group_entries(group_chat_id, occurred_at);
