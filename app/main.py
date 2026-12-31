@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import create_router
+from app.bot.delivery import deliver_bot_reply
 from app.bot.handler import TrackerBotHandler
 from app.bot.telegram_client import TelegramBotClient
 from app.config import Settings
@@ -18,6 +19,7 @@ from app.db.repository_protocol import TrackerRepository
 from app.db.sqlite_repo import SQLiteRepository
 from app.parser.hybrid import HybridParser
 from app.parser.llm import LLMFallbackParser, LLMParserConfig
+from app.scheduler.recurring_job import run_recurring_dispatch
 from app.scheduler.sunday_job import run_sunday_summary_dispatch
 
 logger = logging.getLogger(__name__)
@@ -30,13 +32,18 @@ async def _sunday_scheduler_loop(
         tg_client: TelegramBotClient = app.state.tg_client
         if tg_client.is_configured:
             try:
+                rec_sent = await run_recurring_dispatch(
+                    app.state.repo, tg_client.send_message
+                )
+                if rec_sent:
+                    logger.info("Auto-logged %d recurring entries", rec_sent)
                 sent = await run_sunday_summary_dispatch(
                     app.state.repo, tg_client.send_message
                 )
                 if sent:
                     logger.info("Dispatched %d Sunday summaries", sent)
             except Exception as exc:
-                logger.exception("Sunday scheduler iteration failed: %s", exc)
+                logger.exception("Scheduler iteration failed: %s", exc)
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=interval_seconds)
         except asyncio.TimeoutError:
@@ -64,7 +71,7 @@ async def _telegram_polling_loop(app: FastAPI, stop_event: asyncio.Event) -> Non
                     offset = update_id + 1
                 reply = await handler.handle_update(upd)
                 if reply is not None:
-                    await tg_client.send_message(reply.chat_id, reply.text)
+                    await deliver_bot_reply(tg_client, reply)
         except asyncio.CancelledError:
             break
         except Exception as exc:
