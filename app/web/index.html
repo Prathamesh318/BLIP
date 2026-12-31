@@ -1,19 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Blip — Your AI Habit &amp; Expense Buddy on Telegram</title>
-  <meta name="description" content="Log daily habits and expenses with a single text in Telegram. Blip understands plain English with AI and sends one calm Sunday summary." />
+  <meta name="description"
+    content="Log daily habits and expenses with a single text in Telegram. Blip understands plain English with AI and sends one calm Sunday summary." />
   <meta property="og:title" content="Blip — Your day, logged in one text." />
-  <meta property="og:description" content="AI-powered habit and expense tracking right inside Telegram. Zero menus, zero clutter, one calm Sunday recap." />
+  <meta property="og:description"
+    content="AI-powered habit and expense tracking right inside Telegram. Zero menus, zero clutter, one calm Sunday recap." />
   <meta property="og:type" content="website" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%235B5FEF'/%3E%3Ccircle cx='20' cy='18' r='8' fill='%231E2824'/%3E%3Ccircle cx='44' cy='18' r='8' fill='%231E2824'/%3E%3Cpath d='M12 36C12 20 20 12 32 12C44 12 52 20 52 36C52 48 44 54 32 54C20 54 12 48 12 36Z' fill='%231E2824'/%3E%3Cpath d='M17 37C17 24 23 18 32 18C41 18 47 24 47 37C47 46 41 50 32 50C23 50 17 46 17 37Z' fill='%23FFFDF8'/%3E%3Cpath d='M15 44C21 48 43 48 49 44L47 50C40 53 24 53 17 50L15 44Z' fill='%23FF7A59'/%3E%3Ccircle cx='25' cy='31' r='4' fill='%231E2824'/%3E%3Ccircle cx='39' cy='31' r='4' fill='%231E2824'/%3E%3Ccircle cx='26' cy='30' r='1.5' fill='%23FFF'/%3E%3Ccircle cx='40' cy='30' r='1.5' fill='%23FFF'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%235B5FEF'/%3E%3Ccircle cx='20' cy='18' r='8' fill='%231E2824'/%3E%3Ccircle cx='44' cy='18' r='8' fill='%231E2824'/%3E%3Cpath d='M12 36C12 20 20 12 32 12C44 12 52 20 52 36C52 48 44 54 32 54C20 54 12 48 12 36Z' fill='%231E2824'/%3E%3Cpath d='M17 37C17 24 23 18 32 18C41 18 47 24 47 37C47 46 41 50 32 50C23 50 17 46 17 37Z' fill='%23FFFDF8'/%3E%3Cpath d='M15 44C21 48 43 48 49 44L47 50C40 53 24 53 17 50L15 44Z' fill='%23FF7A59'/%3E%3Ccircle cx='25' cy='31' r='4' fill='%231E2824'/%3E%3Ccircle cx='39' cy='31' r='4' fill='%231E2824'/%3E%3Ccircle cx='26' cy='30' r='1.5' fill='%23FFF'/%3E%3Ccircle cx='40' cy='30' r='1.5' fill='%23FFF'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
+
 <body>
   <!-- Ambient Soft Aurora Backdrop -->
   <div class="aurora" aria-hidden="true">
@@ -58,7 +65,8 @@
           <span>Open Telegram</span>
           <span aria-hidden="true">→</span>
         </a>
-        <button type="button" class="hamburger" id="menu-toggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobile-drawer">
+        <button type="button" class="hamburger" id="menu-toggle" aria-label="Toggle menu" aria-expanded="false"
+          aria-controls="mobile-drawer">
           <span></span>
           <span></span>
           <span></span>
@@ -99,7 +107,8 @@
       <div class="hero-actions">
         <a href="https://telegram.org/" target="_blank" rel="noopener" class="btn-primary js-tg-link">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M21.9 4.3a1.2 1.2 0 0 0-1.2-.1L2.6 11.4a1.1 1.1 0 0 0 .1 2.1l4.8 1.6 1.8 5.4a1 1 0 0 0 1.7.4l2.7-2.6 4.7 3.4a1.2 1.2 0 0 0 1.9-.7l2.9-15.4a1.2 1.2 0 0 0-1.3-1.3Zm-3.8 4.1-7.8 7-.3 3.2-1.2-3.7 9.3-6.5Z"/>
+            <path
+              d="M21.9 4.3a1.2 1.2 0 0 0-1.2-.1L2.6 11.4a1.1 1.1 0 0 0 .1 2.1l4.8 1.6 1.8 5.4a1 1 0 0 0 1.7.4l2.7-2.6 4.7 3.4a1.2 1.2 0 0 0 1.9-.7l2.9-15.4a1.2 1.2 0 0 0-1.3-1.3Zm-3.8 4.1-7.8 7-.3 3.2-1.2-3.7 9.3-6.5Z" />
           </svg>
           <span id="hero-cta-label">Start free on Telegram</span>
         </a>
@@ -115,7 +124,8 @@
             <circle cx="88" cy="27" r="14" fill="#1E2824" />
             <circle cx="32" cy="27" r="7" fill="#465750" />
             <circle cx="88" cy="27" r="7" fill="#465750" />
-            <path d="M18 64C18 33 34 19 60 19C86 19 102 33 102 64C102 89 87 99 60 99C33 99 18 89 18 64Z" fill="#1E2824" />
+            <path d="M18 64C18 33 34 19 60 19C86 19 102 33 102 64C102 89 87 99 60 99C33 99 18 89 18 64Z"
+              fill="#1E2824" />
             <path d="M27 64C27 39 40 29 60 29C80 29 93 39 93 64C93 83 82 91 60 91C38 91 27 83 27 64Z" fill="#FFFDF8" />
             <path d="M23 76C35 84 85 84 97 76L94 87C81 94 39 94 26 87L23 76Z" fill="#FF7A59" />
             <path d="M70 83L84 81L86 101C86.3 104 83.8 106 81 106H75C72.2 106 70 103.8 70 101V83Z" fill="#FF7A59" />
@@ -124,11 +134,13 @@
             <ellipse cx="76" cy="54" rx="11" ry="12" transform="rotate(8 76 54)" fill="#1E2824" />
             <g>
               <circle class="js-pupil" data-cx="45" data-cy="53" cx="45" cy="53" r="4.3" fill="#FFFFFF" />
-              <circle class="js-pupil-tiny" data-cx="42.5" data-cy="57" cx="42.5" cy="57" r="1.5" fill="#FFFFFF" opacity="0.7" />
+              <circle class="js-pupil-tiny" data-cx="42.5" data-cy="57" cx="42.5" cy="57" r="1.5" fill="#FFFFFF"
+                opacity="0.7" />
             </g>
             <g>
               <circle class="js-pupil" data-cx="77" data-cy="53" cx="77" cy="53" r="4.3" fill="#FFFFFF" />
-              <circle class="js-pupil-tiny" data-cx="74.5" data-cy="57" cx="74.5" cy="57" r="1.5" fill="#FFFFFF" opacity="0.7" />
+              <circle class="js-pupil-tiny" data-cx="74.5" data-cy="57" cx="74.5" cy="57" r="1.5" fill="#FFFFFF"
+                opacity="0.7" />
             </g>
             <ellipse cx="60" cy="63" rx="4.5" ry="3.2" fill="#1E2824" />
             <path d="M54 68.5C56 72 64 72 66 68.5" stroke="#1E2824" stroke-width="2.6" stroke-linecap="round" />
@@ -151,7 +163,8 @@
 
             <div class="chat-messages" id="chat-feed" aria-live="polite">
               <div class="msg msg-bot">
-                Hey! Try dropping a quick note below—like <strong>auto 140</strong>, <strong>gym 45m</strong>, or a casual sentence.
+                Hey! Try dropping a quick note below—like <strong>auto 140</strong>, <strong>gym 45m</strong>, or a
+                casual sentence.
               </div>
             </div>
 
@@ -160,19 +173,16 @@
               <button type="button" class="sample-chip" data-sample="gym 45m">gym 45m</button>
               <button type="button" class="sample-chip" data-sample="walk 5200">walk 5200</button>
               <button type="button" class="sample-chip" data-sample="yesterday dinner 420">yesterday dinner 420</button>
-              <button type="button" class="sample-chip" data-sample="coffee 120, read 20 pages">coffee 120, read 20p</button>
+              <button type="button" class="sample-chip" data-sample="coffee 120, read 20 pages">coffee 120, read
+                20p</button>
             </div>
 
             <form class="composer" id="demo-form">
-              <input
-                type="text"
-                id="demo-input"
-                placeholder='Type "chai 25" or "sleep 7.5h"...'
-                autocomplete="off"
-                maxlength="300"
-              />
+              <input type="text" id="demo-input" placeholder='Type "chai 25" or "sleep 7.5h"...' autocomplete="off"
+                maxlength="300" />
               <button type="submit" class="send-circle" id="demo-send" aria-label="Send note">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
                   <path d="M5 12h14" />
                   <path d="m12 5 7 7-7 7" />
                 </svg>
@@ -266,7 +276,8 @@
       <div class="section-intro">
         <span class="kicker">New · Personal Mini App</span>
         <h2>Your visual dashboard, right inside Telegram.</h2>
-        <p>Tap <strong>Dashboard</strong> next to the chat box to open your private spending chart, 30-day habit heatmap, editable log table, and goals—no separate login needed.</p>
+        <p>Tap <strong>Dashboard</strong> next to the chat box to open your private spending chart, 30-day habit
+          heatmap, editable log table, and goals—no separate login needed.</p>
       </div>
 
       <div class="shots-stage">
@@ -276,8 +287,8 @@
           <div class="shot-screen">
             <div class="shot-head">
               <div>
-                <div class="shot-greet">Hey, Meera</div>
-                <div class="shot-sub">December 2026</div>
+                <div class="shot-greet">Hey, Prathamesh</div>
+                <div class="shot-sub">January 2027</div>
               </div>
               <span class="shot-seg">Month · Week</span>
             </div>
@@ -295,10 +306,14 @@
               <div class="shot-title">Spending breakdown</div>
               <div class="shot-donut-row">
                 <svg viewBox="0 0 100 100" class="shot-donut" aria-hidden="true">
-                  <circle cx="50" cy="50" r="36" fill="none" stroke="#5B5FEF" stroke-width="14" stroke-dasharray="151 226" stroke-dashoffset="0"/>
-                  <circle cx="50" cy="50" r="36" fill="none" stroke="#FF7A59" stroke-width="14" stroke-dasharray="41 226" stroke-dashoffset="-151"/>
-                  <circle cx="50" cy="50" r="36" fill="none" stroke="#F2A900" stroke-width="14" stroke-dasharray="20 226" stroke-dashoffset="-192"/>
-                  <circle cx="50" cy="50" r="36" fill="none" stroke="#16B87A" stroke-width="14" stroke-dasharray="14 226" stroke-dashoffset="-212"/>
+                  <circle cx="50" cy="50" r="36" fill="none" stroke="#5B5FEF" stroke-width="14"
+                    stroke-dasharray="151 226" stroke-dashoffset="0" />
+                  <circle cx="50" cy="50" r="36" fill="none" stroke="#FF7A59" stroke-width="14"
+                    stroke-dasharray="41 226" stroke-dashoffset="-151" />
+                  <circle cx="50" cy="50" r="36" fill="none" stroke="#F2A900" stroke-width="14"
+                    stroke-dasharray="20 226" stroke-dashoffset="-192" />
+                  <circle cx="50" cy="50" r="36" fill="none" stroke="#16B87A" stroke-width="14"
+                    stroke-dasharray="14 226" stroke-dashoffset="-212" />
                 </svg>
                 <div class="shot-legend">
                   <div><i style="background:#5B5FEF"></i>Bills <span>67%</span></div>
@@ -312,9 +327,12 @@
             <div class="shot-card">
               <div class="shot-title">30-day habit heatmap</div>
               <div class="shot-heat" aria-hidden="true">
-                <b class="l2"></b><b class="l1"></b><b class="l0"></b><b class="l3"></b><b class="l2"></b><b class="l1"></b><b class="l2"></b><b class="l3"></b><b class="l0"></b><b class="l2"></b>
-                <b class="l1"></b><b class="l2"></b><b class="l3"></b><b class="l2"></b><b class="l0"></b><b class="l2"></b><b class="l3"></b><b class="l1"></b><b class="l2"></b><b class="l3"></b>
-                <b class="l2"></b><b class="l0"></b><b class="l2"></b><b class="l3"></b><b class="l2"></b><b class="l1"></b><b class="l3"></b><b class="l2"></b><b class="l2"></b><b class="l3 sel"></b>
+                <b class="l2"></b><b class="l1"></b><b class="l0"></b><b class="l3"></b><b class="l2"></b><b
+                  class="l1"></b><b class="l2"></b><b class="l3"></b><b class="l0"></b><b class="l2"></b>
+                <b class="l1"></b><b class="l2"></b><b class="l3"></b><b class="l2"></b><b class="l0"></b><b
+                  class="l2"></b><b class="l3"></b><b class="l1"></b><b class="l2"></b><b class="l3"></b>
+                <b class="l2"></b><b class="l0"></b><b class="l2"></b><b class="l3"></b><b class="l2"></b><b
+                  class="l1"></b><b class="l3"></b><b class="l2"></b><b class="l2"></b><b class="l3 sel"></b>
               </div>
               <div class="shot-day">Today · gym, walk · ₹420</div>
             </div>
@@ -442,11 +460,13 @@
             </div>
             <div class="qa-pair">
               <div class="qa-q">last 5 expenses</div>
-              <div class="qa-a">• 31 Dec · auto ₹140 (transport)<br>• 30 Dec · dinner ₹420 (food)<br>• 29 Dec · coffee ₹120 (food)</div>
+              <div class="qa-a">• 31 Dec · auto ₹140 (transport)<br>• 30 Dec · dinner ₹420 (food)<br>• 29 Dec · coffee
+                ₹120 (food)</div>
             </div>
             <div class="qa-pair">
               <div class="qa-q">how many days did I go to the gym this week?</div>
-              <div class="qa-a">You logged <strong>gym</strong> on <strong>4 days</strong> this week (180 min total) — 4 session(s).</div>
+              <div class="qa-a">You logged <strong>gym</strong> on <strong>4 days</strong> this week (180 min total) — 4
+                session(s).</div>
             </div>
             <div class="qa-pair">
               <div class="qa-q">biggest expense this month</div>
@@ -469,7 +489,8 @@
             what you meant and files it cleanly under the right category.
           </p>
           <ul class="check-list">
-            <li>Understands dates like <strong>“yesterday”</strong>, <strong>“last night”</strong>, or <strong>“monday”</strong></li>
+            <li>Understands dates like <strong>“yesterday”</strong>, <strong>“last night”</strong>, or
+              <strong>“monday”</strong></li>
             <li>One-tap <strong>↩ Undo</strong> button under every logged message</li>
             <li>Gentle alerts when you cross <strong>80%</strong> or <strong>100%</strong> of your weekly goal</li>
           </ul>
@@ -575,10 +596,14 @@
       </div>
 
       <div class="recap-tabs" role="tablist" aria-label="Sample recaps">
-        <button type="button" class="recap-tab active" data-preset="balanced" role="tab" aria-selected="true">Balanced</button>
-        <button type="button" class="recap-tab" data-preset="fitness" role="tab" aria-selected="false">Active Week</button>
-        <button type="button" class="recap-tab" data-preset="spend" role="tab" aria-selected="false">Big Weekend</button>
-        <button type="button" class="recap-tab" data-preset="monthly" role="tab" aria-selected="false">Monthly Recap</button>
+        <button type="button" class="recap-tab active" data-preset="balanced" role="tab"
+          aria-selected="true">Balanced</button>
+        <button type="button" class="recap-tab" data-preset="fitness" role="tab" aria-selected="false">Active
+          Week</button>
+        <button type="button" class="recap-tab" data-preset="spend" role="tab" aria-selected="false">Big
+          Weekend</button>
+        <button type="button" class="recap-tab" data-preset="monthly" role="tab" aria-selected="false">Monthly
+          Recap</button>
       </div>
 
       <div class="recap-board">
@@ -631,13 +656,17 @@
         <button type="button" class="s-pill" data-copy="/today"><strong>/today</strong> Today’s snapshot</button>
         <button type="button" class="s-pill" data-copy="/week"><strong>/week</strong> Sunday recap</button>
         <button type="button" class="s-pill" data-copy="/month"><strong>/month</strong> Monthly recap</button>
-        <button type="button" class="s-pill" data-copy="/goal gym 4x/wk"><strong>/goal gym 4x/wk</strong> Habit goal</button>
-        <button type="button" class="s-pill" data-copy="/recurring rent 18000 on 1st"><strong>/recurring</strong> Auto-log bills</button>
-        <button type="button" class="s-pill" data-copy="/alias canteen -> food"><strong>/alias</strong> Custom word</button>
+        <button type="button" class="s-pill" data-copy="/goal gym 4x/wk"><strong>/goal gym 4x/wk</strong> Habit
+          goal</button>
+        <button type="button" class="s-pill" data-copy="/recurring rent 18000 on 1st"><strong>/recurring</strong>
+          Auto-log bills</button>
+        <button type="button" class="s-pill" data-copy="/alias canteen -> food"><strong>/alias</strong> Custom
+          word</button>
         <button type="button" class="s-pill" data-copy="/export"><strong>/export</strong> Download CSV</button>
         <button type="button" class="s-pill" data-copy="/budget 5000"><strong>/budget 5000</strong> Weekly goal</button>
         <button type="button" class="s-pill" data-copy="/currency USD"><strong>/currency USD</strong> Currency</button>
-        <button type="button" class="s-pill" data-copy="/tz Asia/Kolkata"><strong>/tz Asia/Kolkata</strong> Local time</button>
+        <button type="button" class="s-pill" data-copy="/tz Asia/Kolkata"><strong>/tz Asia/Kolkata</strong> Local
+          time</button>
         <button type="button" class="s-pill" data-copy="/undo"><strong>/undo</strong> Remove last note</button>
         <button type="button" class="s-pill" data-copy="/digest off"><strong>/digest off</strong> Pause Sundays</button>
       </div>
@@ -654,8 +683,10 @@
             <svg class="buddy-svg-sm" viewBox="0 0 120 112" fill="none">
               <circle cx="32" cy="27" r="14" fill="#1E2824" />
               <circle cx="88" cy="27" r="14" fill="#1E2824" />
-              <path d="M18 64C18 33 34 19 60 19C86 19 102 33 102 64C102 89 87 99 60 99C33 99 18 89 18 64Z" fill="#1E2824" />
-              <path d="M27 64C27 39 40 29 60 29C80 29 93 39 93 64C93 83 82 91 60 91C38 91 27 83 27 64Z" fill="#FFFDF8" />
+              <path d="M18 64C18 33 34 19 60 19C86 19 102 33 102 64C102 89 87 99 60 99C33 99 18 89 18 64Z"
+                fill="#1E2824" />
+              <path d="M27 64C27 39 40 29 60 29C80 29 93 39 93 64C93 83 82 91 60 91C38 91 27 83 27 64Z"
+                fill="#FFFDF8" />
               <path d="M23 76C35 84 85 84 97 76L94 87C81 94 39 94 26 87L23 76Z" fill="#FF7A59" />
               <ellipse cx="44" cy="54" rx="11" ry="12" transform="rotate(-8 44 54)" fill="#1E2824" />
               <ellipse cx="76" cy="54" rx="11" ry="12" transform="rotate(8 76 54)" fill="#1E2824" />
@@ -672,39 +703,49 @@
         <div class="faq-stack">
           <details class="faq-card" open>
             <summary>Do I need to remember exact keywords?</summary>
-            <p>Nope! Short texts like “auto 140” or “gym 45m” work immediately, and Blip’s AI understands natural everyday messages whenever you type more casually.</p>
+            <p>Nope! Short texts like “auto 140” or “gym 45m” work immediately, and Blip’s AI understands natural
+              everyday messages whenever you type more casually.</p>
           </details>
           <details class="faq-card">
             <summary>Can I share Blip with friends or family?</summary>
-            <p>Yes—just send them the Telegram link. Everyone gets their own private log, currency, timezone, weekly budget, and Sunday recap.</p>
+            <p>Yes—just send them the Telegram link. Everyone gets their own private log, currency, timezone, weekly
+              budget, and Sunday recap.</p>
           </details>
           <details class="faq-card">
             <summary>How do I open my visual dashboard inside Telegram?</summary>
-            <p>Tap the <strong>Dashboard</strong> button next to the message bar inside your chat with Blip—or simply send <strong>/dashboard</strong>. It signs you in automatically with no password required.</p>
+            <p>Tap the <strong>Dashboard</strong> button next to the message bar inside your chat with Blip—or simply
+              send <strong>/dashboard</strong>. It signs you in automatically with no password required.</p>
           </details>
           <details class="faq-card">
             <summary>Can I ask Blip questions in plain English?</summary>
-            <p>Yes! Ask things like <em>“how much did I spend on food this month?”</em>, <em>“last 5 expenses”</em>, <em>“biggest expense this month”</em>, or <em>“how many days did I go to the gym this week?”</em> directly in chat.</p>
+            <p>Yes! Ask things like <em>“how much did I spend on food this month?”</em>, <em>“last 5 expenses”</em>,
+              <em>“biggest expense this month”</em>, or <em>“how many days did I go to the gym this week?”</em> directly
+              in chat.</p>
           </details>
           <details class="faq-card">
             <summary>How do I fix a typo or wrong amount?</summary>
-            <p>Tap the <strong>↩ Undo</strong> button right under any reply to remove it instantly. You can also send <strong>/undo</strong> or check <strong>/today</strong> anytime.</p>
+            <p>Tap the <strong>↩ Undo</strong> button right under any reply to remove it instantly. You can also send
+              <strong>/undo</strong> or check <strong>/today</strong> anytime.</p>
           </details>
           <details class="faq-card">
             <summary>Can Blip log recurring bills like rent automatically?</summary>
-            <p>Yes! Set it once—for example, <strong>/recurring rent 18000 on 1st</strong> or <strong>/recurring spotify 119 monthly</strong>—and Blip logs it automatically and lets you know.</p>
+            <p>Yes! Set it once—for example, <strong>/recurring rent 18000 on 1st</strong> or <strong>/recurring spotify
+                119 monthly</strong>—and Blip logs it automatically and lets you know.</p>
           </details>
           <details class="faq-card">
             <summary>Can I export my spending and habits to a spreadsheet?</summary>
-            <p>Send <strong>/export</strong> anytime and Blip sends a clean spreadsheet file right inside Telegram that opens directly in Excel or Google Sheets.</p>
+            <p>Send <strong>/export</strong> anytime and Blip sends a clean spreadsheet file right inside Telegram that
+              opens directly in Excel or Google Sheets.</p>
           </details>
           <details class="faq-card">
             <summary>Can I pause the Sunday summary?</summary>
-            <p>Anytime. Send <strong>/digest off</strong> to pause it and <strong>/digest on</strong> when you’re ready to bring it back. Use <strong>/tz</strong> to keep it synced to your local time.</p>
+            <p>Anytime. Send <strong>/digest off</strong> to pause it and <strong>/digest on</strong> when you’re ready
+              to bring it back. Use <strong>/tz</strong> to keep it synced to your local time.</p>
           </details>
           <details class="faq-card">
             <summary>Is my tracking data private?</summary>
-            <p>Yes. Your logs belong strictly to your personal Telegram chat. There are no ads, public profiles, or social feeds.</p>
+            <p>Yes. Your logs belong strictly to your personal Telegram chat. There are no ads, public profiles, or
+              social feeds.</p>
           </details>
         </div>
       </div>
@@ -738,14 +779,17 @@
               <svg viewBox="0 0 64 64" fill="none">
                 <circle cx="19" cy="18" r="8" fill="#1E2824" />
                 <circle cx="45" cy="18" r="8" fill="#1E2824" />
-                <path d="M12 36C12 20 20 12 32 12C44 12 52 20 52 36C52 48 44 54 32 54C20 54 12 48 12 36Z" fill="#1E2824" />
-                <path d="M17 37C17 24 23 18 32 18C41 18 47 24 47 37C47 46 41 50 32 50C23 50 17 46 17 37Z" fill="#FFFDF8" />
+                <path d="M12 36C12 20 20 12 32 12C44 12 52 20 52 36C52 48 44 54 32 54C20 54 12 48 12 36Z"
+                  fill="#1E2824" />
+                <path d="M17 37C17 24 23 18 32 18C41 18 47 24 47 37C47 46 41 50 32 50C23 50 17 46 17 37Z"
+                  fill="#FFFDF8" />
                 <path d="M15 44C21 48 43 48 49 44L47 50C40 53 24 53 17 50L15 44Z" fill="#FF7A59" />
                 <circle cx="25.5" cy="31" r="4" fill="#1E2824" />
                 <circle cx="38.5" cy="31" r="4" fill="#1E2824" />
                 <circle cx="26.4" cy="30" r="1.5" fill="#FFFFFF" />
                 <circle cx="39.4" cy="30" r="1.5" fill="#FFFFFF" />
-                <path d="M29 36.5C30.4 38.4 33.6 38.4 35 36.5" stroke="#1E2824" stroke-width="2" stroke-linecap="round" />
+                <path d="M29 36.5C30.4 38.4 33.6 38.4 35 36.5" stroke="#1E2824" stroke-width="2"
+                  stroke-linecap="round" />
               </svg>
             </span>
             <span id="footer-bot-name">blip</span>
@@ -770,7 +814,8 @@
 
         <div class="footer-col">
           <h4>Privacy Promise</h4>
-          <p class="footer-promise">Private to your chat. No ads, no social feeds, no nagging reminders—just one thoughtful weekly recap.</p>
+          <p class="footer-promise">Private to your chat. No ads, no social feeds, no nagging reminders—just one
+            thoughtful weekly recap.</p>
         </div>
       </div>
 
@@ -788,4 +833,5 @@
 
   <script src="/static/app.js"></script>
 </body>
+
 </html>
