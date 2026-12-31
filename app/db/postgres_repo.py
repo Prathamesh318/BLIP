@@ -13,9 +13,25 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.db.models import Base, LogEntryRow, SummaryDeliveryRow, UserRow
+from app.db.models import (
+    Base,
+    HabitGoalRow,
+    LogEntryRow,
+    RecurringRuleRow,
+    SummaryDeliveryRow,
+    UserAliasRow,
+    UserRow,
+)
 from app.db.repository_protocol import _UNSET
-from app.domain.models import LogEntry, SummaryDelivery, UserProfile
+from app.db.url_utils import normalize_asyncpg_url
+from app.domain.models import (
+    HabitGoal,
+    LogEntry,
+    RecurringRule,
+    SummaryDelivery,
+    UserAlias,
+    UserProfile,
+)
 
 
 def _row_to_user(row: UserRow) -> UserProfile:
@@ -53,10 +69,53 @@ def _row_to_entry(row: LogEntryRow) -> LogEntry:
     )
 
 
+def _row_to_goal(row: HabitGoalRow) -> HabitGoal:
+    return HabitGoal(
+        id=row.id,
+        user_id=row.user_id,
+        item=row.item,
+        target_value=row.target_value,
+        period=row.period,  # type: ignore[arg-type]
+        unit=row.unit,
+        created_at=row.created_at,
+    )
+
+
+def _row_to_recurring(row: RecurringRuleRow) -> RecurringRule:
+    return RecurringRule(
+        id=row.id,
+        user_id=row.user_id,
+        kind=row.kind,  # type: ignore[arg-type]
+        item=row.item,
+        category=row.category,
+        cadence=row.cadence,  # type: ignore[arg-type]
+        amount=row.amount,
+        currency=row.currency,
+        value=row.value,
+        unit=row.unit,
+        day_of_month=row.day_of_month,
+        day_of_week=row.day_of_week,
+        active=row.active,
+        last_run_date=row.last_run_date,
+        created_at=row.created_at,
+    )
+
+
+def _row_to_alias(row: UserAliasRow) -> UserAlias:
+    return UserAlias(
+        id=row.id,
+        user_id=row.user_id,
+        alias_key=row.alias_key,
+        category=row.category,
+        created_at=row.created_at,
+    )
+
+
 def create_engine_and_sessionmaker(
     database_url: str,
 ) -> tuple[AsyncEngine, async_sessionmaker[AsyncSession]]:
-    engine = create_async_engine(database_url, pool_pre_ping=True)
+    normalized = normalize_asyncpg_url(database_url)
+    engine = create_async_engine(normalized, pool_pre_ping=True)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     return engine, session_factory
 
@@ -116,6 +175,14 @@ class PostgresRepository:
         async with self._session_factory() as session:
             result = await session.execute(
                 select(UserRow).where(UserRow.telegram_user_id == telegram_user_id)
+            )
+            row = result.scalar_one_or_none()
+            return _row_to_user(row) if row else None
+
+    async def get_user_by_id(self, user_id: int) -> UserProfile | None:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(UserRow).where(UserRow.id == user_id)
             )
             row = result.scalar_one_or_none()
             return _row_to_user(row) if row else None
@@ -197,6 +264,15 @@ class PostgresRepository:
             )
             return [_row_to_entry(r) for r in result.scalars().all()]
 
+    async def list_all_entries_for_user(self, user_id: int) -> list[LogEntry]:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(LogEntryRow)
+                .where(LogEntryRow.user_id == user_id)
+                .order_by(LogEntryRow.occurred_at.asc(), LogEntryRow.id.asc())
+            )
+            return [_row_to_entry(r) for r in result.scalars().all()]
+
     async def delete_last_entry(self, user_id: int) -> LogEntry | None:
         async with self._session_factory() as session:
             result = await session.execute(
@@ -266,6 +342,178 @@ class PostgresRepository:
                 week_start=row.week_start,
                 sent_at=row.sent_at,
             )
+
+    async def upsert_habit_goal(
+        self,
+        user_id: int,
+        item: str,
+        target_value: float,
+        period: str,
+        unit: str | None = None,
+    ) -> HabitGoal:
+        async with self._session_factory() as session:
+            key = item.lower().strip()
+            stmt = (
+                pg_insert(HabitGoalRow)
+                .values(
+                    user_id=user_id,
+                    item=key,
+                    target_value=target_value,
+                    period=period,
+                    unit=unit,
+                    created_at=datetime.now(timezone.utc),
+                )
+                .on_conflict_do_update(
+                    constraint="uq_habit_goals_user_item",
+                    set_={
+                        "target_value": target_value,
+                        "period": period,
+                        "unit": unit,
+                    },
+                )
+                .returning(HabitGoalRow)
+            )
+            result = await session.execute(stmt)
+            row = result.scalar_one()
+            await session.commit()
+            return _row_to_goal(row)
+
+    async def list_habit_goals(self, user_id: int) -> list[HabitGoal]:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(HabitGoalRow)
+                .where(HabitGoalRow.user_id == user_id)
+                .order_by(HabitGoalRow.item.asc())
+            )
+            return [_row_to_goal(r) for r in result.scalars().all()]
+
+    async def delete_habit_goal(self, user_id: int, item: str) -> bool:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(HabitGoalRow).where(
+                    HabitGoalRow.user_id == user_id,
+                    HabitGoalRow.item == item.lower().strip(),
+                )
+            )
+            row = result.scalar_one_or_none()
+            if row is None:
+                return False
+            await session.delete(row)
+            await session.commit()
+            return True
+
+    async def create_recurring_rule(self, rule: RecurringRule) -> RecurringRule:
+        async with self._session_factory() as session:
+            row = RecurringRuleRow(
+                user_id=rule.user_id,
+                kind=rule.kind,
+                item=rule.item,
+                category=rule.category,
+                cadence=rule.cadence,
+                amount=rule.amount,
+                currency=rule.currency,
+                value=rule.value,
+                unit=rule.unit,
+                day_of_month=rule.day_of_month,
+                day_of_week=rule.day_of_week,
+                active=rule.active,
+                last_run_date=rule.last_run_date,
+                created_at=rule.created_at,
+            )
+            session.add(row)
+            await session.commit()
+            await session.refresh(row)
+            return _row_to_recurring(row)
+
+    async def list_recurring_rules(
+        self, user_id: int | None = None, active_only: bool = True
+    ) -> list[RecurringRule]:
+        async with self._session_factory() as session:
+            stmt = select(RecurringRuleRow)
+            if user_id is not None:
+                stmt = stmt.where(RecurringRuleRow.user_id == user_id)
+            if active_only:
+                stmt = stmt.where(RecurringRuleRow.active.is_(True))
+            stmt = stmt.order_by(RecurringRuleRow.id.asc())
+            result = await session.execute(stmt)
+            return [_row_to_recurring(r) for r in result.scalars().all()]
+
+    async def delete_recurring_rule(
+        self, user_id: int, rule_id: int
+    ) -> RecurringRule | None:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(RecurringRuleRow).where(
+                    RecurringRuleRow.user_id == user_id,
+                    RecurringRuleRow.id == rule_id,
+                )
+            )
+            row = result.scalar_one_or_none()
+            if row is None:
+                return None
+            model = _row_to_recurring(row)
+            await session.delete(row)
+            await session.commit()
+            return model
+
+    async def mark_recurring_rule_run(self, rule_id: int, run_date: date) -> None:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(RecurringRuleRow).where(RecurringRuleRow.id == rule_id)
+            )
+            row = result.scalar_one_or_none()
+            if row is not None:
+                row.last_run_date = run_date
+                await session.commit()
+
+    async def upsert_user_alias(
+        self, user_id: int, alias_key: str, category: str
+    ) -> UserAlias:
+        async with self._session_factory() as session:
+            key = alias_key.lower().strip()
+            cat = category.lower().strip()
+            stmt = (
+                pg_insert(UserAliasRow)
+                .values(
+                    user_id=user_id,
+                    alias_key=key,
+                    category=cat,
+                    created_at=datetime.now(timezone.utc),
+                )
+                .on_conflict_do_update(
+                    constraint="uq_user_aliases_user_key",
+                    set_={"category": cat},
+                )
+                .returning(UserAliasRow)
+            )
+            result = await session.execute(stmt)
+            row = result.scalar_one()
+            await session.commit()
+            return _row_to_alias(row)
+
+    async def list_user_aliases(self, user_id: int) -> list[UserAlias]:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(UserAliasRow)
+                .where(UserAliasRow.user_id == user_id)
+                .order_by(UserAliasRow.alias_key.asc())
+            )
+            return [_row_to_alias(r) for r in result.scalars().all()]
+
+    async def delete_user_alias(self, user_id: int, alias_key: str) -> bool:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(UserAliasRow).where(
+                    UserAliasRow.user_id == user_id,
+                    UserAliasRow.alias_key == alias_key.lower().strip(),
+                )
+            )
+            row = result.scalar_one_or_none()
+            if row is None:
+                return False
+            await session.delete(row)
+            await session.commit()
+            return True
 
     async def get_public_stats(self) -> dict[str, int]:
         async with self._session_factory() as session:
