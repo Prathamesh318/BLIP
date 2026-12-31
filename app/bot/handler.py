@@ -17,6 +17,7 @@ from app.summary.export import build_entries_csv
 from app.summary.service import (
     build_monthly_summary,
     build_weekly_summary,
+    compute_habit_streaks,
     format_currency,
     format_monthly_summary,
     format_number,
@@ -25,6 +26,17 @@ from app.summary.service import (
     get_day_bounds_utc,
     get_week_bounds_utc,
 )
+
+EXPENSE_CATEGORIES = [
+    "food",
+    "transport",
+    "groceries",
+    "bills",
+    "shopping",
+    "health",
+    "personal",
+    "other",
+]
 
 _GOAL_RE = re.compile(
     r"^(?P<item>[a-zA-Z][a-zA-Z0-9\s-]{0,30}?)\s+"
@@ -60,7 +72,9 @@ Commands:
 /budget <amount|off> — set weekly spending budget
 /currency <code> — set default currency (INR, USD, EUR, GBP)
 /tz <Area/City> — set timezone (e.g. Asia/Kolkata)
-/digest <on|off> — toggle Sunday summary"""
+/nudge <on|off|hour> — gentle evening reminder
+/digest <on|off> — toggle Sunday summary
+/deletedata — permanently erase your account & logs"""
 
 
 @dataclass(slots=True)
@@ -187,10 +201,156 @@ class TrackerBotHandler:
             now_utc = datetime.now(timezone.utc)
             local_today, start_utc, end_utc = get_day_bounds_utc(now_utc, user.timezone)
             entries = await self.repo.list_entries_between(user.id, start_utc, end_utc)
+            all_entries = await self.repo.list_all_entries_for_user(user.id)
+            streaks = compute_habit_streaks(all_entries, user.timezone, now_utc)
+            text_out = self._append_streaks(
+                format_today_snapshot(entries, user, local_today), streaks
+            )
             return BotReply(
                 chat_id=int(chat_id),
-                text=format_today_snapshot(entries, user, local_today),
+                text=text_out,
                 callback_query_id=cb_id,
+            )
+
+        if data.startswith("catmenu:"):
+            raw_id = data.removeprefix("catmenu:")
+            if not raw_id.isdigit():
+                return BotReply(chat_id=int(chat_id), text="Invalid entry.", callback_query_id=cb_id)
+            entry_id = int(raw_id)
+            all_entries = await self.repo.list_all_entries_for_user(user.id)
+            target = next((e for e in all_entries if e.id == entry_id), None)
+            if target is None:
+                return BotReply(
+                    chat_id=int(chat_id),
+                    text="Entry no longer exists.",
+                    callback_query_id=cb_id,
+                    callback_toast="Not found",
+                    edit_message_id=int(msg_id) if isinstance(msg_id, int) else None,
+                    reply_markup={"inline_keyboard": []},
+                )
+            rows = [
+                [
+                    {"text": c, "callback_data": f"setcat:{entry_id}:{c}"}
+                    for c in EXPENSE_CATEGORIES[:4]
+                ],
+                [
+                    {"text": c, "callback_data": f"setcat:{entry_id}:{c}"}
+                    for c in EXPENSE_CATEGORIES[4:]
+                ],
+                [{"text": "← Back", "callback_data": f"catback:{entry_id}"}],
+            ]
+            return BotReply(
+                chat_id=int(chat_id),
+                text=f"Pick a category for #{entry_id} ({target.item}):",
+                callback_query_id=cb_id,
+                edit_message_id=int(msg_id) if isinstance(msg_id, int) else None,
+                reply_markup={"inline_keyboard": rows},
+            )
+
+        if data.startswith("catback:"):
+            raw_id = data.removeprefix("catback:")
+            if not raw_id.isdigit():
+                return BotReply(chat_id=int(chat_id), text="Invalid entry.", callback_query_id=cb_id)
+            entry_id = int(raw_id)
+            all_entries = await self.repo.list_all_entries_for_user(user.id)
+            target = next((e for e in all_entries if e.id == entry_id), None)
+            if target is None:
+                return BotReply(
+                    chat_id=int(chat_id),
+                    text="Entry no longer exists.",
+                    callback_query_id=cb_id,
+                    edit_message_id=int(msg_id) if isinstance(msg_id, int) else None,
+                    reply_markup={"inline_keyboard": []},
+                )
+            return BotReply(
+                chat_id=int(chat_id),
+                text=f"Logged #{target.id}: {self._format_entry_brief(target)}",
+                callback_query_id=cb_id,
+                edit_message_id=int(msg_id) if isinstance(msg_id, int) else None,
+                reply_markup=self._build_log_markup([target]),
+            )
+
+        if data.startswith("setcat:"):
+            parts = data.split(":", 2)
+            if len(parts) != 3 or not parts[1].isdigit() or parts[2] not in EXPENSE_CATEGORIES:
+                return BotReply(chat_id=int(chat_id), text="Invalid category.", callback_query_id=cb_id)
+            entry_id = int(parts[1])
+            new_cat = parts[2]
+            updated = await self.repo.update_entry(user.id, entry_id, category=new_cat)
+            if updated is None:
+                return BotReply(
+                    chat_id=int(chat_id),
+                    text="Entry no longer exists.",
+                    callback_query_id=cb_id,
+                    callback_toast="Not found",
+                    edit_message_id=int(msg_id) if isinstance(msg_id, int) else None,
+                    reply_markup={"inline_keyboard": []},
+                )
+            markup = {
+                "inline_keyboard": [
+                    [
+                        {
+                            "text": f"Always {updated.item} → {new_cat}",
+                            "callback_data": f"mkalias:{updated.id}:{new_cat}",
+                        }
+                    ],
+                    [
+                        {"text": "↩ Undo", "callback_data": f"undo:{updated.id}"},
+                        {"text": "📅 Today", "callback_data": "view:today"},
+                    ],
+                ]
+            }
+            return BotReply(
+                chat_id=int(chat_id),
+                text=f"Updated #{updated.id}: {self._format_entry_brief(updated)}",
+                callback_query_id=cb_id,
+                callback_toast=f"Set to {new_cat}",
+                edit_message_id=int(msg_id) if isinstance(msg_id, int) else None,
+                reply_markup=markup,
+            )
+
+        if data.startswith("mkalias:"):
+            parts = data.split(":", 2)
+            if len(parts) != 3 or not parts[1].isdigit():
+                return BotReply(chat_id=int(chat_id), text="Invalid alias.", callback_query_id=cb_id)
+            entry_id = int(parts[1])
+            new_cat = parts[2]
+            all_entries = await self.repo.list_all_entries_for_user(user.id)
+            target = next((e for e in all_entries if e.id == entry_id), None)
+            if target is None:
+                return BotReply(chat_id=int(chat_id), text="Entry not found.", callback_query_id=cb_id)
+            await self.repo.upsert_user_alias(user.id, target.item, new_cat)
+            return BotReply(
+                chat_id=int(chat_id),
+                text=(
+                    f"Updated #{target.id}: {self._format_entry_brief(target)}\n"
+                    f"Saved shortcut: {target.item} → {new_cat}"
+                ),
+                callback_query_id=cb_id,
+                callback_toast=f"Saved: {target.item} → {new_cat}",
+                edit_message_id=int(msg_id) if isinstance(msg_id, int) else None,
+                reply_markup=self._build_log_markup([target]),
+            )
+
+        if data == "delme:confirm":
+            await self.repo.delete_user_account(user.id)
+            return BotReply(
+                chat_id=int(chat_id),
+                text="All your Blip data has been permanently deleted. Send /start anytime to begin fresh.",
+                callback_query_id=cb_id,
+                callback_toast="Data deleted",
+                edit_message_id=int(msg_id) if isinstance(msg_id, int) else None,
+                reply_markup={"inline_keyboard": []},
+            )
+
+        if data == "delme:cancel":
+            return BotReply(
+                chat_id=int(chat_id),
+                text="Cancelled — your data is safe.",
+                callback_query_id=cb_id,
+                callback_toast="Cancelled",
+                edit_message_id=int(msg_id) if isinstance(msg_id, int) else None,
+                reply_markup={"inline_keyboard": []},
             )
 
         return BotReply(
@@ -235,9 +395,13 @@ class TrackerBotHandler:
         if cmd == "/today":
             local_today, start_utc, end_utc = get_day_bounds_utc(now_utc, user.timezone)
             entries = await self.repo.list_entries_between(user.id, start_utc, end_utc)
+            all_entries = await self.repo.list_all_entries_for_user(user.id)
+            streaks = compute_habit_streaks(all_entries, user.timezone, now_utc)
             return BotReply(
                 chat_id=chat_id,
-                text=format_today_snapshot(entries, user, local_today),
+                text=self._append_streaks(
+                    format_today_snapshot(entries, user, local_today), streaks
+                ),
             )
 
         if cmd in {"/week", "/summary"}:
@@ -361,6 +525,56 @@ class TrackerBotHandler:
                 text=f"Sunday summary is {state}. Use /digest on or /digest off.",
             )
 
+        if cmd == "/nudge":
+            if arg.lower() in {"on", "true", "enable"}:
+                await self.repo.update_user_settings(user.id, nudge_enabled=True)
+                return BotReply(
+                    chat_id=chat_id,
+                    text=f"Evening nudge enabled ({user.nudge_hour_local:02d}:00 local, only if nothing is logged).",
+                )
+            if arg.lower() in {"off", "false", "disable"}:
+                await self.repo.update_user_settings(user.id, nudge_enabled=False)
+                return BotReply(
+                    chat_id=chat_id,
+                    text="Evening nudge paused. Send /nudge on anytime to resume.",
+                )
+            if arg.isdigit():
+                hour = int(arg)
+                if 0 <= hour <= 23:
+                    await self.repo.update_user_settings(
+                        user.id, nudge_enabled=True, nudge_hour_local=hour
+                    )
+                    return BotReply(
+                        chat_id=chat_id,
+                        text=f"Evening nudge set to {hour:02d}:00 ({user.timezone}).",
+                    )
+                return BotReply(chat_id=chat_id, text="Pick an hour from 0 to 23, e.g. /nudge 21")
+            state = "on" if user.nudge_enabled else "off"
+            return BotReply(
+                chat_id=chat_id,
+                text=(
+                    f"Evening nudge is {state} at {user.nudge_hour_local:02d}:00 ({user.timezone}).\n"
+                    "Use /nudge on, /nudge off, or /nudge 20."
+                ),
+            )
+
+        if cmd == "/deletedata":
+            return BotReply(
+                chat_id=chat_id,
+                text=(
+                    "This will permanently delete your account, all logged entries, "
+                    "habit goals, recurring rules, and aliases. Are you sure?"
+                ),
+                reply_markup={
+                    "inline_keyboard": [
+                        [
+                            {"text": "🗑 Yes, delete everything", "callback_data": "delme:confirm"},
+                            {"text": "Cancel", "callback_data": "delme:cancel"},
+                        ]
+                    ]
+                },
+            )
+
         return BotReply(
             chat_id=chat_id,
             text=f"Unknown command '{cmd}'. Send /help to see commands.",
@@ -455,16 +669,34 @@ class TrackerBotHandler:
         if alert_line:
             lines.append(alert_line)
 
+        return BotReply(
+            chat_id=chat_id,
+            text="\n".join(lines),
+            reply_markup=self._build_log_markup(created),
+        )
+
+    @staticmethod
+    def _build_log_markup(created: list[LogEntry]) -> dict[str, Any]:
         id_csv = ",".join(str(e.id) for e in created if e.id is not None)
-        markup = {
-            "inline_keyboard": [
-                [
-                    {"text": "↩ Undo", "callback_data": f"undo:{id_csv}"},
-                    {"text": "📅 Today", "callback_data": "view:today"},
-                ]
-            ]
-        }
-        return BotReply(chat_id=chat_id, text="\n".join(lines), reply_markup=markup)
+        row: list[dict[str, str]] = [
+            {"text": "↩ Undo", "callback_data": f"undo:{id_csv}"},
+        ]
+        # Offer one-tap Category switcher on single expense logs
+        if len(created) == 1 and created[0].kind == "expense" and created[0].id is not None:
+            row.append({"text": "🏷 Category", "callback_data": f"catmenu:{created[0].id}"})
+        row.append({"text": "📅 Today", "callback_data": "view:today"})
+        return {"inline_keyboard": [row]}
+
+    @staticmethod
+    def _append_streaks(base_text: str, streaks: dict[str, int]) -> str:
+        active = sorted(
+            ((item, days) for item, days in streaks.items() if days >= 2),
+            key=lambda kv: (-kv[1], kv[0]),
+        )
+        if not active:
+            return base_text
+        streak_str = ", ".join(f"{item} {days}d" for item, days in active[:4])
+        return f"{base_text}\nStreaks: {streak_str} 🔥"
 
     async def _handle_goal_command(
         self, user: UserProfile, chat_id: int, arg: str
