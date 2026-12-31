@@ -2,12 +2,13 @@
   const CURRENCY_SYM = { INR: "₹", USD: "$", EUR: "€", GBP: "£" };
 
   const state = {
-    botName: "Micro-Tracker",
+    botName: "Blip",
     botUsername: "",
     telegramUrl: "",
     currency: "INR",
     sessionSpent: 0,
     sessionHabits: 0,
+    categories: new Set(),
   };
 
   const DIGEST_PRESETS = {
@@ -20,9 +21,9 @@
       budgetPct: 50,
       over: false,
       categories: [
-        { name: "food", amt: "₹1,180", pct: 48, color: "#ff6f3c" },
-        { name: "transport", amt: "₹820", pct: 33, color: "#e29a1e" },
-        { name: "groceries", amt: "₹480", pct: 19, color: "#1f9a6c" },
+        { name: "food", amt: "₹1,180", pct: 48, color: "#ff7a59" },
+        { name: "transport", amt: "₹820", pct: 33, color: "#5b5fef" },
+        { name: "groceries", amt: "₹480", pct: 19, color: "#16b87a" },
       ],
       habits: [
         { name: "gym", meta: "4/7d · 180 min", mask: [1, 0, 1, 0, 1, 1, 0] },
@@ -54,9 +55,9 @@
       budgetPct: 41,
       over: false,
       categories: [
-        { name: "groceries", amt: "₹920", pct: 56, color: "#1f9a6c" },
-        { name: "health", amt: "₹440", pct: 27, color: "#745bf5" },
-        { name: "transport", amt: "₹280", pct: 17, color: "#e29a1e" },
+        { name: "groceries", amt: "₹920", pct: 56, color: "#16b87a" },
+        { name: "health", amt: "₹440", pct: 27, color: "#5b5fef" },
+        { name: "transport", amt: "₹280", pct: 17, color: "#f2a900" },
       ],
       habits: [
         { name: "walk", meta: "7/7d · 54,200 steps", mask: [1, 1, 1, 1, 1, 1, 1] },
@@ -88,9 +89,9 @@
       budgetPct: 100,
       over: true,
       categories: [
-        { name: "food", amt: "₹2,460", pct: 45, color: "#ff6f3c" },
-        { name: "entertainment", amt: "₹1,680", pct: 31, color: "#745bf5" },
-        { name: "transport", amt: "₹1,280", pct: 24, color: "#e29a1e" },
+        { name: "food", amt: "₹2,460", pct: 45, color: "#ff7a59" },
+        { name: "entertainment", amt: "₹1,680", pct: 31, color: "#5b5fef" },
+        { name: "transport", amt: "₹1,280", pct: 24, color: "#f2a900" },
       ],
       habits: [
         { name: "walk", meta: "4/7d · 21,900 steps", mask: [1, 0, 1, 0, 0, 1, 1] },
@@ -133,32 +134,47 @@
     })}`;
   }
 
-  function updateTallyUI() {
+  function updateLivePane(captionText) {
     const spendEl = document.getElementById("tally-spend");
     const habitEl = document.getElementById("tally-habits");
+    const catWrap = document.getElementById("live-categories");
+    const capEl = document.getElementById("buddy-caption");
+
     if (spendEl) spendEl.textContent = formatMoney(state.sessionSpent, state.currency);
-    if (habitEl) {
-      habitEl.textContent = `${state.sessionHabits} ${state.sessionHabits === 1 ? "habit" : "habits"}`;
+    if (habitEl) habitEl.textContent = String(state.sessionHabits);
+
+    if (catWrap && state.categories.size > 0) {
+      catWrap.innerHTML = "";
+      state.categories.forEach((cat) => {
+        const span = document.createElement("span");
+        span.className = "cat-badge";
+        span.textContent = cat;
+        catWrap.appendChild(span);
+      });
+    }
+
+    if (capEl && captionText) {
+      capEl.textContent = captionText;
     }
   }
 
-  function appendBubble(text, kind, tags = []) {
+  function appendMsg(text, kind, tags = []) {
     const feed = document.getElementById("chat-feed");
     if (!feed) return;
     const div = document.createElement("div");
-    div.className = `bubble ${kind === "user" ? "bubble-user" : "bubble-bot"}`;
+    div.className = `msg ${kind === "user" ? "msg-user" : "msg-bot"}`;
     div.textContent = text;
 
     if (tags.length > 0) {
-      const meta = document.createElement("div");
-      meta.className = "bubble-meta";
+      const wrap = document.createElement("div");
+      wrap.className = "msg-tags";
       tags.forEach((t) => {
         const span = document.createElement("span");
-        span.className = `tag ${t.cls}`;
+        span.className = `pill-tag ${t.cls}`;
         span.textContent = t.label;
-        meta.appendChild(span);
+        wrap.appendChild(span);
       });
-      div.appendChild(meta);
+      div.appendChild(wrap);
     }
 
     feed.appendChild(div);
@@ -170,27 +186,32 @@
     const statusText = document.getElementById("live-status-text");
     try {
       const resp = await fetch("/api/v1/public/info");
-      if (!resp.ok) throw new Error("bad status");
+      if (!resp.ok) throw new Error("unavailable");
       const info = await resp.json();
 
-      state.botName = info.bot_name || "Micro-Tracker";
+      state.botName = info.bot_name || "Blip";
       state.botUsername = info.bot_username || "";
       state.telegramUrl = info.telegram_url || "";
       state.currency = info.default_currency || "INR";
 
-      const nameIds = ["nav-bot-name", "demo-bot-name", "footer-bot-name"];
-      nameIds.forEach((id) => {
-        const node = document.getElementById(id);
-        if (node) node.textContent = state.botName;
-      });
+      const lower = state.botName.toLowerCase();
+      const navName = document.getElementById("nav-bot-name");
+      const footName = document.getElementById("footer-bot-name");
+      if (navName) navName.textContent = lower;
+      if (footName) footName.textContent = lower;
+
+      const demoName = document.getElementById("demo-bot-name");
+      const copyName = document.getElementById("footer-copy-name");
+      if (demoName) demoName.textContent = state.botName;
+      if (copyName) copyName.textContent = state.botName;
 
       if (state.botUsername) {
         const handleEl = document.getElementById("demo-bot-handle");
-        if (handleEl) handleEl.textContent = `@${state.botUsername} · live parser`;
+        if (handleEl) handleEl.textContent = `@${state.botUsername}`;
         const heroCta = document.getElementById("hero-cta-label");
         if (heroCta) heroCta.textContent = `Open @${state.botUsername}`;
         const botCta = document.getElementById("bottom-cta-label");
-        if (botCta) botCta.textContent = `Open @${state.botUsername} ↗`;
+        if (botCta) botCta.textContent = `Open @${state.botUsername} →`;
       }
 
       if (state.telegramUrl) {
@@ -204,32 +225,20 @@
       if (usersEl) usersEl.textContent = String(info.total_users ?? 0);
       if (entriesEl) entriesEl.textContent = String(info.total_entries ?? 0);
 
-      const parserVal = document.getElementById("stat-parser");
-      const parserLbl = document.getElementById("stat-parser-lbl");
-      if (parserVal && parserLbl) {
-        if (info.llm_enabled) {
-          parserVal.textContent = "Hybrid";
-          parserLbl.textContent = info.llm_model ? info.llm_model : "Rules + LLM";
-        } else {
-          parserVal.textContent = "<1 ms";
-          parserLbl.textContent = "Local rule engine";
-        }
-      }
-
       if (statusPill && statusText) {
         if (info.db_ok) {
           statusPill.classList.remove("offline");
-          statusText.textContent = "Live";
+          statusText.textContent = "All systems operational";
         } else {
           statusPill.classList.add("offline");
-          statusText.textContent = "Degraded";
+          statusText.textContent = "Maintenance";
         }
       }
-      updateTallyUI();
+      updateLivePane();
     } catch {
       if (statusPill && statusText) {
         statusPill.classList.add("offline");
-        statusText.textContent = "Demo";
+        statusText.textContent = "Preview mode";
       }
     }
   }
@@ -238,7 +247,7 @@
     const text = rawText.trim();
     if (!text) return;
 
-    appendBubble(text, "user");
+    appendMsg(text, "user");
     const sendBtn = document.getElementById("demo-send");
     if (sendBtn) sendBtn.disabled = true;
 
@@ -251,18 +260,20 @@
           default_currency: state.currency,
         }),
       });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      if (!resp.ok) throw new Error("request failed");
       const data = await resp.json();
 
       if (!data.entries || data.entries.length === 0) {
-        appendBubble(
-          'Couldn’t log that yet. Try "auto 140", "gym 45m", or "walk 5200".',
+        appendMsg(
+          'Didn’t catch a habit or expense there—try "auto 140", "gym 45m", or "walk 5200".',
           "bot"
         );
+        updateLivePane("Hmm, try adding a number or habit name!");
         return;
       }
 
       const lines = data.entries.map((e) => {
+        state.categories.add(e.category);
         if (e.kind === "expense") {
           const cur = e.currency || state.currency;
           state.sessionSpent += Number(e.amount || 0);
@@ -279,22 +290,25 @@
       data.entries.forEach((e) => {
         if (!seenCats.has(e.category)) {
           seenCats.add(e.category);
-          tags.push({ cls: "tag-cat", label: e.category });
+          tags.push({ cls: "pill-cat", label: e.category });
         }
       });
       tags.push({
-        cls: data.used_llm ? "tag-llm" : "tag-rule",
-        label: data.used_llm ? "✨ llm fallback" : "⚡ rule · <1ms",
+        cls: data.used_llm ? "pill-ai" : "pill-instant",
+        label: data.used_llm ? "✨ AI understood" : "Instant match",
       });
 
       if (data.unparsed_segments && data.unparsed_segments.length > 0) {
         lines.push(`Skipped: ${data.unparsed_segments.join(", ")}`);
       }
 
-      appendBubble(lines.join("\n"), "bot", tags);
-      updateTallyUI();
+      appendMsg(lines.join("\n"), "bot", tags);
+      const caption = data.used_llm
+        ? "Nice—AI understood that naturally!"
+        : `Got ${data.entries.length === 1 ? "it" : `all ${data.entries.length}`} in a snap!`;
+      updateLivePane(caption);
     } catch {
-      appendBubble("Could not reach /api/v1/parse right now.", "bot");
+      appendMsg("Could not preview that note right now—please try again.", "bot");
     } finally {
       if (sendBtn) sendBtn.disabled = false;
     }
@@ -323,8 +337,8 @@
       const row = document.createElement("div");
       row.className = "cat-row";
       row.innerHTML = `
-        <span class="cat-name">${c.name}</span>
-        <div class="bar-track"><div class="bar-fill" style="width:${c.pct}%;background:${c.color}"></div></div>
+        <span class="cat-label">${c.name}</span>
+        <div class="track"><div class="fill" style="width:${c.pct}%;background:${c.color}"></div></div>
         <span class="cat-amt">${c.amt}</span>
       `;
       catWrap.appendChild(row);
@@ -335,11 +349,9 @@
     preset.habits.forEach((h) => {
       const row = document.createElement("div");
       row.className = "habit-row";
-      const dots = h.mask
-        .map((hit) => `<span class="dot ${hit ? "on" : ""}"></span>`)
-        .join("");
+      const dots = h.mask.map((hit) => `<span class="${hit ? "on" : ""}"></span>`).join("");
       row.innerHTML = `
-        <div class="habit-info"><strong>${h.name}</strong><span>${h.meta}</span></div>
+        <div><strong>${h.name}</strong><span class="h-meta">${h.meta}</span></div>
         <div class="habit-dots">${dots}</div>
       `;
       habitWrap.appendChild(row);
@@ -375,18 +387,40 @@
       });
     });
 
-    const buddy = document.querySelector(".perched-buddy");
+    const buddy = document.getElementById("buddy-trigger");
     if (buddy) {
       buddy.addEventListener("click", () => {
-        showToast("Hi! Try texting 'auto 140' below.");
+        showToast("Hi! Try sending 'auto 140' below.");
       });
     }
+  }
+
+  function initMobileMenu() {
+    const toggle = document.getElementById("menu-toggle");
+    const drawer = document.getElementById("mobile-drawer");
+    if (!toggle || !drawer) return;
+
+    const close = () => {
+      toggle.setAttribute("aria-expanded", "false");
+      drawer.hidden = true;
+    };
+
+    toggle.addEventListener("click", () => {
+      const open = toggle.getAttribute("aria-expanded") === "true";
+      toggle.setAttribute("aria-expanded", String(!open));
+      drawer.hidden = open;
+    });
+
+    drawer.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", close);
+    });
   }
 
   function init() {
     loadPublicInfo();
     renderDigestPreset("balanced");
     initCursorBuddy();
+    initMobileMenu();
 
     const form = document.getElementById("demo-form");
     const input = document.getElementById("demo-input");
@@ -399,16 +433,15 @@
       });
     }
 
-    document.querySelectorAll(".chip").forEach((chip) => {
+    document.querySelectorAll(".sample-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
-        const sample = chip.getAttribute("data-sample") || "";
-        sendDemoNote(sample);
+        sendDemoNote(chip.getAttribute("data-sample") || "");
       });
     });
 
-    document.querySelectorAll(".preset-tab").forEach((tab) => {
+    document.querySelectorAll(".recap-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
-        document.querySelectorAll(".preset-tab").forEach((t) => {
+        document.querySelectorAll(".recap-tab").forEach((t) => {
           t.classList.remove("active");
           t.setAttribute("aria-selected", "false");
         });
@@ -418,9 +451,9 @@
       });
     });
 
-    document.querySelectorAll(".cmd-card").forEach((card) => {
-      card.addEventListener("click", async () => {
-        const cmd = card.getAttribute("data-copy") || "";
+    document.querySelectorAll(".s-pill").forEach((pill) => {
+      pill.addEventListener("click", async () => {
+        const cmd = pill.getAttribute("data-copy") || "";
         try {
           await navigator.clipboard.writeText(cmd);
           showToast(`Copied: ${cmd}`);
@@ -430,13 +463,13 @@
       });
     });
 
-    const copyInviteBtn = document.getElementById("copy-invite-btn");
-    if (copyInviteBtn) {
-      copyInviteBtn.addEventListener("click", async () => {
+    const copyBtn = document.getElementById("copy-invite-btn");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async () => {
         const url = state.telegramUrl || window.location.origin;
         try {
           await navigator.clipboard.writeText(url);
-          showToast(`Copied link: ${url}`);
+          showToast("Copied Telegram link!");
         } catch {
           showToast(url);
         }
