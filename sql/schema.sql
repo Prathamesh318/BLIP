@@ -41,3 +41,41 @@ CREATE TABLE IF NOT EXISTS summary_deliveries (
     sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_summary_user_week UNIQUE (user_id, week_start)
 );
+
+CREATE TABLE IF NOT EXISTS habit_goals (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item VARCHAR(64) NOT NULL,
+    target_value DOUBLE PRECISION NOT NULL,
+    period VARCHAR(16) NOT NULL,
+    unit VARCHAR(16),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_habit_goals_user_item UNIQUE (user_id, item)
+);
+
+CREATE TABLE IF NOT EXISTS recurring_rules (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind VARCHAR(16) NOT NULL,
+    item VARCHAR(64) NOT NULL,
+    category VARCHAR(32) NOT NULL,
+    cadence VARCHAR(16) NOT NULL,
+    amount NUMERIC(12, 2),
+    currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+    value DOUBLE PRECISION,
+    unit VARCHAR(16),
+    day_of_month INTEGER,
+    day_of_week INTEGER,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    last_run_date DATE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_aliases (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    alias_key VARCHAR(64) NOT NULL,
+    category VARCHAR(32) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_user_aliases_user_key UNIQUE (user_id, alias_key)
+);
