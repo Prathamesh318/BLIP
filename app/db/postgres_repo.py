@@ -15,6 +15,8 @@ from sqlalchemy.ext.asyncio import (
 
 from app.db.models import (
     Base,
+    GroupEntryRow,
+    GroupMemberRow,
     HabitGoalRow,
     LogEntryRow,
     RecurringRuleRow,
@@ -25,6 +27,8 @@ from app.db.models import (
 from app.db.repository_protocol import _UNSET
 from app.db.url_utils import normalize_asyncpg_url
 from app.domain.models import (
+    GroupEntry,
+    GroupMember,
     HabitGoal,
     LogEntry,
     RecurringRule,
@@ -110,6 +114,36 @@ def _row_to_alias(row: UserAliasRow) -> UserAlias:
         user_id=row.user_id,
         alias_key=row.alias_key,
         category=row.category,
+        created_at=row.created_at,
+    )
+
+
+def _row_to_group_member(row: GroupMemberRow) -> GroupMember:
+    return GroupMember(
+        id=row.id,
+        group_chat_id=row.group_chat_id,
+        telegram_user_id=row.telegram_user_id,
+        display_name=row.display_name,
+        joined_at=row.joined_at,
+    )
+
+
+def _row_to_group_entry(row: GroupEntryRow) -> GroupEntry:
+    return GroupEntry(
+        id=row.id,
+        group_chat_id=row.group_chat_id,
+        group_title=row.group_title,
+        paid_by_tg_id=row.paid_by_tg_id,
+        paid_by_name=row.paid_by_name,
+        kind=row.kind,  # type: ignore[arg-type]
+        raw_text=row.raw_text,
+        item=row.item,
+        category=row.category,
+        amount=row.amount,
+        currency=row.currency,
+        value=row.value,
+        unit=row.unit,
+        occurred_at=row.occurred_at,
         created_at=row.created_at,
     )
 
@@ -590,6 +624,142 @@ class PostgresRepository:
             await session.delete(row)
             await session.commit()
             return True
+
+    async def upsert_group_member(
+        self, group_chat_id: int, telegram_user_id: int, display_name: str
+    ) -> GroupMember:
+        async with self._session_factory() as session:
+            name = (display_name or "Member").strip()[:128]
+            stmt = (
+                pg_insert(GroupMemberRow)
+                .values(
+                    group_chat_id=group_chat_id,
+                    telegram_user_id=telegram_user_id,
+                    display_name=name,
+                    joined_at=datetime.now(timezone.utc),
+                )
+                .on_conflict_do_update(
+                    constraint="uq_group_member",
+                    set_={"display_name": name},
+                )
+                .returning(GroupMemberRow)
+            )
+            result = await session.execute(stmt)
+            row = result.scalar_one()
+            await session.commit()
+            return _row_to_group_member(row)
+
+    async def list_group_members(self, group_chat_id: int) -> list[GroupMember]:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(GroupMemberRow)
+                .where(GroupMemberRow.group_chat_id == group_chat_id)
+                .order_by(GroupMemberRow.joined_at.asc(), GroupMemberRow.id.asc())
+            )
+            return [_row_to_group_member(r) for r in result.scalars().all()]
+
+    async def create_group_entries(
+        self, entries: list[GroupEntry]
+    ) -> list[GroupEntry]:
+        if not entries:
+            return []
+        async with self._session_factory() as session:
+            rows = [
+                GroupEntryRow(
+                    group_chat_id=e.group_chat_id,
+                    group_title=e.group_title,
+                    paid_by_tg_id=e.paid_by_tg_id,
+                    paid_by_name=e.paid_by_name,
+                    kind=e.kind,
+                    raw_text=e.raw_text,
+                    item=e.item,
+                    category=e.category,
+                    amount=e.amount,
+                    currency=e.currency,
+                    value=e.value,
+                    unit=e.unit,
+                    occurred_at=e.occurred_at,
+                    created_at=e.created_at,
+                )
+                for e in entries
+            ]
+            session.add_all(rows)
+            await session.commit()
+            for r in rows:
+                await session.refresh(r)
+            return [_row_to_group_entry(r) for r in rows]
+
+    async def list_group_entries(
+        self,
+        group_chat_id: int,
+        start_utc: datetime | None = None,
+        end_utc: datetime | None = None,
+    ) -> list[GroupEntry]:
+        async with self._session_factory() as session:
+            stmt = select(GroupEntryRow).where(
+                GroupEntryRow.group_chat_id == group_chat_id
+            )
+            if start_utc is not None:
+                stmt = stmt.where(GroupEntryRow.occurred_at >= start_utc)
+            if end_utc is not None:
+                stmt = stmt.where(GroupEntryRow.occurred_at < end_utc)
+            stmt = stmt.order_by(GroupEntryRow.occurred_at.asc(), GroupEntryRow.id.asc())
+            result = await session.execute(stmt)
+            return [_row_to_group_entry(r) for r in result.scalars().all()]
+
+    async def delete_group_entry_by_id(
+        self,
+        group_chat_id: int,
+        entry_id: int,
+        actor_tg_id: int | None = None,
+    ) -> GroupEntry | None:
+        async with self._session_factory() as session:
+            stmt = select(GroupEntryRow).where(
+                GroupEntryRow.group_chat_id == group_chat_id,
+                GroupEntryRow.id == entry_id,
+            )
+            if actor_tg_id is not None:
+                stmt = stmt.where(GroupEntryRow.paid_by_tg_id == actor_tg_id)
+            result = await session.execute(stmt)
+            row = result.scalar_one_or_none()
+            if row is None:
+                return None
+            model = _row_to_group_entry(row)
+            await session.delete(row)
+            await session.commit()
+            return model
+
+    async def delete_last_group_entry(
+        self, group_chat_id: int, actor_tg_id: int
+    ) -> GroupEntry | None:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(GroupEntryRow)
+                .where(
+                    GroupEntryRow.group_chat_id == group_chat_id,
+                    GroupEntryRow.paid_by_tg_id == actor_tg_id,
+                )
+                .order_by(desc(GroupEntryRow.id))
+                .limit(1)
+            )
+            row = result.scalar_one_or_none()
+            if row is None:
+                return None
+            model = _row_to_group_entry(row)
+            await session.delete(row)
+            await session.commit()
+            return model
+
+    async def clear_group_entries(self, group_chat_id: int) -> int:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(GroupEntryRow).where(GroupEntryRow.group_chat_id == group_chat_id)
+            )
+            rows = result.scalars().all()
+            for r in rows:
+                await session.delete(r)
+            await session.commit()
+            return len(rows)
 
     async def get_public_stats(self) -> dict[str, int]:
         async with self._session_factory() as session:
