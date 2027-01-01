@@ -50,7 +50,11 @@
         </span>
         <div>
           <div class="greeting" id="user-greeting">Hey there</div>
-          <div class="sub-label" id="range-label">Loading…</div>
+          <div class="range-nav">
+            <button type="button" class="nav-arrow" id="month-prev" aria-label="Previous month">‹</button>
+            <span class="sub-label" id="range-label">Loading…</span>
+            <button type="button" class="nav-arrow" id="month-next" aria-label="Next month">›</button>
+          </div>
         </div>
       </div>
 
@@ -71,6 +75,8 @@
           <span class="delta-badge" id="spent-delta"></span>
         </div>
         <div class="hero-meta" id="hero-meta">0 expenses · 0 active days</div>
+        <div id="income-strip" class="income-strip" hidden></div>
+        <div id="coach-tip" class="coach-tip" hidden></div>
         <div id="budget-wrap" class="budget-wrap" hidden>
           <div class="budget-row">
             <span>Weekly budget</span>
@@ -118,9 +124,12 @@
         <div class="filter-row">
           <button type="button" class="filter-chip active" data-kind="all">All</button>
           <button type="button" class="filter-chip" data-kind="expense">Expenses</button>
+          <button type="button" class="filter-chip" data-kind="income">Income</button>
           <button type="button" class="filter-chip" data-kind="habit">Habits</button>
-          <input type="search" id="log-search" class="log-search" placeholder="Search…" />
+          <input type="search" id="log-search" class="log-search" placeholder="Search or #tag…" />
+          <button type="button" class="btn-muted btn-xs" id="export-csv-btn">CSV</button>
         </div>
+        <div id="top-tags-row" class="tags-row" hidden></div>
       </section>
 
       <div id="logs-list" class="logs-list"></div>
@@ -140,6 +149,20 @@
             <option value="day">units / day</option>
           </select>
           <button type="submit" class="btn-accent">Save goal</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h3>Category budgets</h3>
+        <div id="cat-budgets-list" class="goals-list"></div>
+        <form id="cat-budget-form" class="goal-form">
+          <input type="text" id="cb-cat" placeholder="Category (e.g. food)" required maxlength="32" />
+          <input type="number" id="cb-limit" placeholder="Limit" required min="1" step="any" />
+          <select id="cb-period">
+            <option value="month">per month</option>
+            <option value="week">per week</option>
+          </select>
+          <button type="submit" class="btn-accent">Save limit</button>
         </form>
       </section>
 
