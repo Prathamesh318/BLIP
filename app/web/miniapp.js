@@ -11,6 +11,7 @@
 
   const state = {
     range: "month",
+    monthKey: null,
     kindFilter: "all",
     search: "",
     data: null,
@@ -149,7 +150,11 @@
 
     const filtered = entries.filter((e) => {
       if (state.kindFilter !== "all" && e.kind !== state.kindFilter) return false;
-      if (q && !e.item.toLowerCase().includes(q) && !e.category.toLowerCase().includes(q)) return false;
+      if (q) {
+        const cleanQ = q.replace(/^#/, "");
+        const tagMatch = (e.tags || []).some((t) => t.toLowerCase().includes(cleanQ));
+        if (!e.item.toLowerCase().includes(q) && !e.category.toLowerCase().includes(q) && !tagMatch) return false;
+      }
       return true;
     });
 
@@ -164,14 +169,17 @@
 
       const main = document.createElement("div");
       main.className = "log-main";
-      main.innerHTML = `<div class="log-title">${e.item}</div><div class="log-sub">${e.category} · ${e.date_label} ${e.time_local}</div>`;
+      const tagsTxt = e.tags && e.tags.length ? ` · ${e.tags.map((t) => `#${t}`).join(" ")}` : "";
+      main.innerHTML = `<div class="log-title">${e.item}</div><div class="log-sub">${e.category} · ${e.date_label} ${e.time_local}${tagsTxt}</div>`;
 
       const right = document.createElement("div");
       right.className = "log-right";
 
       const val = document.createElement("span");
       val.className = `log-val ${e.kind}`;
-      if (e.kind === "expense") {
+      if (e.kind === "income") {
+        val.textContent = `+${money(e.amount, e.currency)}`;
+      } else if (e.kind === "expense") {
         val.textContent = money(e.amount, e.currency);
       } else if (e.unit && e.unit !== "count") {
         val.textContent = `${Number(e.value).toLocaleString()} ${e.unit}`;
@@ -254,6 +262,37 @@
         rList.appendChild(div);
       });
     }
+
+    const cbList = document.getElementById("cat-budgets-list");
+    const catBudgets = (state.data && state.data.category_budgets) || [];
+    if (cbList) {
+      cbList.innerHTML = "";
+      if (catBudgets.length === 0) {
+        cbList.innerHTML = '<div class="empty-msg">No category budgets yet. Add one below!</div>';
+      } else {
+        catBudgets.forEach((cb) => {
+          const div = document.createElement("div");
+          div.className = "goal-row";
+          div.innerHTML = `
+            <div class="goal-top">
+              <div><strong>${cb.category}</strong> · <span class="muted-sm">${money(cb.spent)} / ${money(cb.limit_amount)} (${cb.pct}% ${cb.period})</span></div>
+              <button type="button" class="goal-del" aria-label="Remove budget">✕</button>
+            </div>
+            <div class="track"><div class="fill ${cb.over ? "over" : ""}" style="width:${Math.min(100, cb.pct)}%"></div></div>
+          `;
+          div.querySelector(".goal-del").addEventListener("click", async () => {
+            try {
+              await api(`/api/v1/miniapp/category-budgets/${encodeURIComponent(cb.category)}`, { method: "DELETE" });
+              showToast("Budget removed");
+              await loadDashboard();
+            } catch (err) {
+              showToast(err.message);
+            }
+          });
+          cbList.appendChild(div);
+        });
+      }
+    }
   }
 
   function renderAll() {
@@ -261,9 +300,50 @@
     if (!d) return;
     document.getElementById("user-greeting").textContent = `Hey, ${d.user.first_name}`;
     document.getElementById("range-label").textContent = d.summary.label;
+    state.monthKey = d.summary.month_key || state.monthKey;
+    document.getElementById("month-prev").hidden = d.summary.range !== "month";
+    document.getElementById("month-next").hidden = d.summary.range !== "month";
     document.getElementById("total-spent").textContent = money(d.summary.total_spent);
     document.getElementById("hero-meta").textContent =
       `${d.summary.expense_count} expenses · ${d.summary.spending_days} active days`;
+
+    const incStrip = document.getElementById("income-strip");
+    if (d.summary.total_income > 0) {
+      const net = d.summary.total_income - d.summary.total_spent;
+      const rate = Math.round((net / d.summary.total_income) * 100);
+      incStrip.hidden = false;
+      incStrip.textContent = `Income: ${money(d.summary.total_income)} · Net: ${money(net)} (${rate}% saved)`;
+    } else {
+      incStrip.hidden = true;
+    }
+
+    const coachEl = document.getElementById("coach-tip");
+    if (d.summary.coach_tip) {
+      coachEl.hidden = false;
+      coachEl.textContent = `Coach: ${d.summary.coach_tip}`;
+    } else {
+      coachEl.hidden = true;
+    }
+
+    const tagsRow = document.getElementById("top-tags-row");
+    if (tagsRow && d.top_tags && d.top_tags.length > 0) {
+      tagsRow.hidden = false;
+      tagsRow.innerHTML = "";
+      d.top_tags.forEach((t) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "tag-chip";
+        chip.textContent = `#${t.tag} (${t.count})`;
+        chip.addEventListener("click", () => {
+          document.getElementById("log-search").value = `#${t.tag}`;
+          state.search = `#${t.tag}`;
+          renderLogs();
+        });
+        tagsRow.appendChild(chip);
+      });
+    } else if (tagsRow) {
+      tagsRow.hidden = true;
+    }
 
     const deltaEl = document.getElementById("spent-delta");
     if (d.summary.prev_spent > 0) {
@@ -309,8 +389,15 @@
     document.getElementById("edit-modal").hidden = false;
   }
 
+  function shiftMonthKey(key, delta) {
+    const [y, m] = (key || "2027-01").split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1 + delta, 15));
+    return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`;
+  }
+
   async function loadDashboard() {
-    const d = await api(`/api/v1/miniapp/dashboard?range=${state.range}`);
+    const q = state.range === "month" && state.monthKey ? `&month=${encodeURIComponent(state.monthKey)}` : "";
+    const d = await api(`/api/v1/miniapp/dashboard?range=${state.range}${q}`);
     state.data = d;
     document.getElementById("auth-gate").hidden = true;
     document.getElementById("app-shell").hidden = false;
@@ -467,8 +554,50 @@
       settleWrap.appendChild(kicker);
       d.split.transfers.forEach((t) => {
         const div = document.createElement("div");
-        div.className = "grp-settle-row";
-        div.textContent = `${t.from_name} → ${t.to_name}: ${money(t.amount, cur)}`;
+        div.className = "grp-settle-actions";
+        const lbl = document.createElement("span");
+        lbl.className = "grp-settle-row";
+        lbl.textContent = `${t.from_name} → ${t.to_name}: ${money(t.amount, cur)}`;
+        const btns = document.createElement("div");
+        btns.className = "grp-mini-btns";
+        if (t.to_upi) {
+          const payA = document.createElement("a");
+          payA.className = "grp-mini-btn pay";
+          const qp = new URLSearchParams({
+            pa: t.to_upi,
+            pn: t.to_name,
+            am: String(t.amount),
+            cu: cur,
+            tn: `${d.group.title} split`,
+          });
+          payA.href = `/pay?${qp.toString()}`;
+          payA.target = "_blank";
+          payA.rel = "noopener";
+          payA.textContent = "Pay UPI";
+          btns.appendChild(payA);
+        }
+        const paidBtn = document.createElement("button");
+        paidBtn.type = "button";
+        paidBtn.className = "grp-mini-btn";
+        paidBtn.textContent = "✓ Paid";
+        paidBtn.addEventListener("click", async () => {
+          try {
+            await api(`/api/v1/miniapp/groups/${state.activeGroupId}/settle`, {
+              method: "POST",
+              body: JSON.stringify({
+                from_tg_id: t.from_tg_id,
+                to_tg_id: t.to_tg_id,
+                amount: t.amount,
+              }),
+            });
+            showToast("Marked paid!");
+            await loadGroupDetail(state.activeGroupId);
+          } catch (err) {
+            showToast(err.message);
+          }
+        });
+        btns.appendChild(paidBtn);
+        div.append(lbl, btns);
         settleWrap.appendChild(div);
       });
     } else {
@@ -638,6 +767,51 @@
         });
         input.value = "";
         showToast("Logged!");
+        await loadDashboard();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById("month-prev").addEventListener("click", async () => {
+      state.monthKey = shiftMonthKey(state.monthKey, -1);
+      await loadDashboard().catch(() => {});
+    });
+
+    document.getElementById("month-next").addEventListener("click", async () => {
+      state.monthKey = shiftMonthKey(state.monthKey, 1);
+      await loadDashboard().catch(() => {});
+    });
+
+    document.getElementById("export-csv-btn").addEventListener("click", async () => {
+      try {
+        const resp = await fetch("/api/v1/miniapp/export", {
+          headers: { "X-Telegram-Init-Data": initData },
+        });
+        if (!resp.ok) throw new Error("Export failed");
+        const blob = await resp.blob();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "blip-export.csv";
+        a.click();
+        showToast("CSV downloaded!");
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById("cat-budget-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const category = document.getElementById("cb-cat").value.trim();
+      const limit_amount = Number(document.getElementById("cb-limit").value);
+      const period = document.getElementById("cb-period").value;
+      try {
+        await api("/api/v1/miniapp/category-budgets", {
+          method: "POST",
+          body: JSON.stringify({ category, limit_amount, period }),
+        });
+        e.target.reset();
+        showToast("Category limit saved!");
         await loadDashboard();
       } catch (err) {
         showToast(err.message);
