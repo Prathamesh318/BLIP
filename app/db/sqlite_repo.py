@@ -764,6 +764,25 @@ class SQLiteRepository:
             ).fetchall()
             return [_row_to_group_member(r) for r in rows]
 
+    async def list_group_ids_for_user(self, telegram_user_id: int) -> list[int]:
+        async with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT group_chat_id FROM group_members
+                WHERE telegram_user_id = ?
+                ORDER BY joined_at DESC, id DESC
+                """,
+                (telegram_user_id,),
+            ).fetchall()
+            seen: set[int] = set()
+            ids: list[int] = []
+            for r in rows:
+                val = int(r["group_chat_id"])
+                if val not in seen:
+                    seen.add(val)
+                    ids.append(val)
+            return ids
+
     async def create_group_entries(
         self, entries: list[GroupEntry]
     ) -> list[GroupEntry]:
