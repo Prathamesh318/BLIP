@@ -8,14 +8,20 @@ from typing import Any
 
 from app.db.repository_protocol import _UNSET
 from app.domain.models import (
+    CategoryBudget,
     GroupEntry,
+    GroupEntrySplit,
     GroupMember,
+    GroupSettlement,
+    GroupTrip,
     HabitGoal,
     LogEntry,
+    PendingMediaLog,
     RecurringRule,
     SummaryDelivery,
     UserAlias,
     UserProfile,
+    UserUpiProfile,
 )
 
 _SQLITE_SCHEMA = """
@@ -133,6 +139,96 @@ CREATE TABLE IF NOT EXISTS group_entries (
 
 CREATE INDEX IF NOT EXISTS ix_group_entries_chat_occurred
     ON group_entries(group_chat_id, occurred_at);
+
+CREATE TABLE IF NOT EXISTS entry_tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entry_id INTEGER NOT NULL REFERENCES log_entries(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    tag TEXT NOT NULL,
+    UNIQUE(entry_id, tag)
+);
+
+CREATE INDEX IF NOT EXISTS ix_entry_tags_user_tag
+    ON entry_tags(user_id, tag);
+
+CREATE TABLE IF NOT EXISTS category_budgets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    category TEXT NOT NULL,
+    limit_amount TEXT NOT NULL,
+    period TEXT NOT NULL DEFAULT 'month',
+    created_at TEXT NOT NULL,
+    UNIQUE(user_id, category)
+);
+
+CREATE TABLE IF NOT EXISTS pending_media_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token TEXT UNIQUE NOT NULL,
+    kind TEXT NOT NULL,
+    item TEXT NOT NULL,
+    category TEXT NOT NULL,
+    raw_text TEXT NOT NULL,
+    amount TEXT,
+    currency TEXT NOT NULL DEFAULT 'INR',
+    value REAL,
+    unit TEXT,
+    date_label TEXT,
+    occurred_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_upi_profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    telegram_user_id INTEGER UNIQUE NOT NULL,
+    upi_id TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS group_settlements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_chat_id INTEGER NOT NULL,
+    from_tg_id INTEGER NOT NULL,
+    from_name TEXT NOT NULL,
+    to_tg_id INTEGER NOT NULL,
+    to_name TEXT NOT NULL,
+    amount TEXT NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'INR',
+    created_by_tg_id INTEGER,
+    settled_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS group_entry_splits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_entry_id INTEGER NOT NULL REFERENCES group_entries(id) ON DELETE CASCADE,
+    member_tg_id INTEGER NOT NULL,
+    member_name TEXT NOT NULL,
+    share_amount TEXT NOT NULL,
+    UNIQUE(group_entry_id, member_tg_id)
+);
+
+CREATE TABLE IF NOT EXISTS group_trips (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_chat_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    started_at TEXT NOT NULL,
+    ended_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS group_trip_entries (
+    group_entry_id INTEGER PRIMARY KEY REFERENCES group_entries(id) ON DELETE CASCADE,
+    trip_id INTEGER NOT NULL REFERENCES group_trips(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS group_summary_deliveries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_chat_id INTEGER NOT NULL,
+    week_start TEXT NOT NULL,
+    sent_at TEXT NOT NULL,
+    UNIQUE(group_chat_id, week_start)
+);
 """
 
 
@@ -896,6 +992,481 @@ class SQLiteRepository:
             )
             self._conn.commit()
             return cur.rowcount
+
+    async def add_entry_tags(self, user_id: int, entry_id: int, tags: list[str]) -> None:
+        cleaned = sorted({t.lower().strip().lstrip("#")[:48] for t in tags if t.strip()})
+        if not cleaned:
+            return
+        async with self._lock:
+            for tag in cleaned:
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO entry_tags (entry_id, user_id, tag) VALUES (?, ?, ?)",
+                    (entry_id, user_id, tag),
+                )
+            self._conn.commit()
+
+    async def list_tags_for_entries(self, entry_ids: list[int]) -> dict[int, list[str]]:
+        if not entry_ids:
+            return {}
+        async with self._lock:
+            placeholders = ",".join("?" for _ in entry_ids)
+            rows = self._conn.execute(
+                f"SELECT entry_id, tag FROM entry_tags WHERE entry_id IN ({placeholders}) ORDER BY tag ASC",
+                entry_ids,
+            ).fetchall()
+            out: dict[int, list[str]] = {}
+            for r in rows:
+                out.setdefault(int(r["entry_id"]), []).append(r["tag"])
+            return out
+
+    async def list_entry_ids_by_tag(self, user_id: int, tag: str) -> list[int]:
+        key = tag.lower().strip().lstrip("#")
+        async with self._lock:
+            rows = self._conn.execute(
+                "SELECT entry_id FROM entry_tags WHERE user_id = ? AND tag = ?",
+                (user_id, key),
+            ).fetchall()
+            return [int(r["entry_id"]) for r in rows]
+
+    async def list_user_tags(self, user_id: int) -> list[tuple[str, int]]:
+        async with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT tag, COUNT(*) AS cnt FROM entry_tags
+                WHERE user_id = ?
+                GROUP BY tag
+                ORDER BY cnt DESC, tag ASC
+                """,
+                (user_id,),
+            ).fetchall()
+            return [(str(r["tag"]), int(r["cnt"])) for r in rows]
+
+    async def upsert_category_budget(
+        self, user_id: int, category: str, limit_amount: Decimal, period: str = "month"
+    ) -> CategoryBudget:
+        async with self._lock:
+            cat = category.lower().strip()[:32]
+            per = "week" if period == "week" else "month"
+            now = _dt_to_iso(datetime.now(timezone.utc))
+            self._conn.execute(
+                """
+                INSERT INTO category_budgets (user_id, category, limit_amount, period, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(user_id, category) DO UPDATE SET
+                    limit_amount = excluded.limit_amount,
+                    period = excluded.period
+                """,
+                (user_id, cat, str(limit_amount), per, now),
+            )
+            self._conn.commit()
+            r = self._conn.execute(
+                "SELECT * FROM category_budgets WHERE user_id = ? AND category = ?",
+                (user_id, cat),
+            ).fetchone()
+            return CategoryBudget(
+                id=r["id"],
+                user_id=r["user_id"],
+                category=r["category"],
+                limit_amount=Decimal(r["limit_amount"]),
+                period=r["period"],
+                created_at=_iso_to_dt(r["created_at"]),
+            )
+
+    async def list_category_budgets(self, user_id: int) -> list[CategoryBudget]:
+        async with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM category_budgets WHERE user_id = ? ORDER BY category ASC",
+                (user_id,),
+            ).fetchall()
+            return [
+                CategoryBudget(
+                    id=r["id"],
+                    user_id=r["user_id"],
+                    category=r["category"],
+                    limit_amount=Decimal(r["limit_amount"]),
+                    period=r["period"],
+                    created_at=_iso_to_dt(r["created_at"]),
+                )
+                for r in rows
+            ]
+
+    async def delete_category_budget(self, user_id: int, category: str) -> bool:
+        async with self._lock:
+            cur = self._conn.execute(
+                "DELETE FROM category_budgets WHERE user_id = ? AND category = ?",
+                (user_id, category.lower().strip()),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    async def save_pending_media_log(self, pending: PendingMediaLog) -> PendingMediaLog:
+        async with self._lock:
+            cur = self._conn.execute(
+                """
+                INSERT INTO pending_media_logs (
+                    user_id, token, kind, item, category, raw_text,
+                    amount, currency, value, unit, date_label, occurred_at, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    pending.user_id,
+                    pending.token,
+                    pending.kind,
+                    pending.item,
+                    pending.category,
+                    pending.raw_text,
+                    str(pending.amount) if pending.amount is not None else None,
+                    pending.currency,
+                    pending.value,
+                    pending.unit,
+                    pending.date_label,
+                    _dt_to_iso(pending.occurred_at),
+                    _dt_to_iso(pending.created_at),
+                ),
+            )
+            self._conn.commit()
+            r = self._conn.execute(
+                "SELECT * FROM pending_media_logs WHERE id = ?", (cur.lastrowid,)
+            ).fetchone()
+            return PendingMediaLog(
+                id=r["id"],
+                user_id=r["user_id"],
+                token=r["token"],
+                kind=r["kind"],
+                item=r["item"],
+                category=r["category"],
+                raw_text=r["raw_text"],
+                amount=Decimal(r["amount"]) if r["amount"] is not None else None,
+                currency=r["currency"],
+                value=r["value"],
+                unit=r["unit"],
+                date_label=r["date_label"],
+                occurred_at=_iso_to_dt(r["occurred_at"]),
+                created_at=_iso_to_dt(r["created_at"]),
+            )
+
+    async def get_pending_media_log(
+        self, user_id: int, token: str
+    ) -> PendingMediaLog | None:
+        async with self._lock:
+            r = self._conn.execute(
+                "SELECT * FROM pending_media_logs WHERE user_id = ? AND token = ?",
+                (user_id, token),
+            ).fetchone()
+            if r is None:
+                return None
+            return PendingMediaLog(
+                id=r["id"],
+                user_id=r["user_id"],
+                token=r["token"],
+                kind=r["kind"],
+                item=r["item"],
+                category=r["category"],
+                raw_text=r["raw_text"],
+                amount=Decimal(r["amount"]) if r["amount"] is not None else None,
+                currency=r["currency"],
+                value=r["value"],
+                unit=r["unit"],
+                date_label=r["date_label"],
+                occurred_at=_iso_to_dt(r["occurred_at"]),
+                created_at=_iso_to_dt(r["created_at"]),
+            )
+
+    async def delete_pending_media_log(self, user_id: int, token: str) -> bool:
+        async with self._lock:
+            cur = self._conn.execute(
+                "DELETE FROM pending_media_logs WHERE user_id = ? AND token = ?",
+                (user_id, token),
+            )
+            self._conn.commit()
+            return cur.rowcount > 0
+
+    async def upsert_upi_profile(
+        self, telegram_user_id: int, upi_id: str, display_name: str
+    ) -> UserUpiProfile:
+        async with self._lock:
+            now = _dt_to_iso(datetime.now(timezone.utc))
+            self._conn.execute(
+                """
+                INSERT INTO user_upi_profiles (telegram_user_id, upi_id, display_name, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(telegram_user_id) DO UPDATE SET
+                    upi_id = excluded.upi_id,
+                    display_name = excluded.display_name,
+                    updated_at = excluded.updated_at
+                """,
+                (telegram_user_id, upi_id.strip()[:128], (display_name or "Member").strip()[:128], now),
+            )
+            self._conn.commit()
+            r = self._conn.execute(
+                "SELECT * FROM user_upi_profiles WHERE telegram_user_id = ?",
+                (telegram_user_id,),
+            ).fetchone()
+            return UserUpiProfile(
+                id=r["id"],
+                telegram_user_id=r["telegram_user_id"],
+                upi_id=r["upi_id"],
+                display_name=r["display_name"],
+                updated_at=_iso_to_dt(r["updated_at"]),
+            )
+
+    async def get_upi_profiles(
+        self, telegram_user_ids: list[int]
+    ) -> dict[int, UserUpiProfile]:
+        if not telegram_user_ids:
+            return {}
+        async with self._lock:
+            placeholders = ",".join("?" for _ in telegram_user_ids)
+            rows = self._conn.execute(
+                f"SELECT * FROM user_upi_profiles WHERE telegram_user_id IN ({placeholders})",
+                telegram_user_ids,
+            ).fetchall()
+            return {
+                int(r["telegram_user_id"]): UserUpiProfile(
+                    id=r["id"],
+                    telegram_user_id=r["telegram_user_id"],
+                    upi_id=r["upi_id"],
+                    display_name=r["display_name"],
+                    updated_at=_iso_to_dt(r["updated_at"]),
+                )
+                for r in rows
+            }
+
+    async def create_group_settlement(
+        self, settlement: GroupSettlement
+    ) -> GroupSettlement:
+        async with self._lock:
+            cur = self._conn.execute(
+                """
+                INSERT INTO group_settlements (
+                    group_chat_id, from_tg_id, from_name, to_tg_id, to_name,
+                    amount, currency, created_by_tg_id, settled_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    settlement.group_chat_id,
+                    settlement.from_tg_id,
+                    settlement.from_name,
+                    settlement.to_tg_id,
+                    settlement.to_name,
+                    str(settlement.amount),
+                    settlement.currency,
+                    settlement.created_by_tg_id,
+                    _dt_to_iso(settlement.settled_at),
+                ),
+            )
+            self._conn.commit()
+            r = self._conn.execute(
+                "SELECT * FROM group_settlements WHERE id = ?", (cur.lastrowid,)
+            ).fetchone()
+            return GroupSettlement(
+                id=r["id"],
+                group_chat_id=r["group_chat_id"],
+                from_tg_id=r["from_tg_id"],
+                from_name=r["from_name"],
+                to_tg_id=r["to_tg_id"],
+                to_name=r["to_name"],
+                amount=Decimal(r["amount"]),
+                currency=r["currency"],
+                created_by_tg_id=r["created_by_tg_id"],
+                settled_at=_iso_to_dt(r["settled_at"]),
+            )
+
+    async def list_group_settlements(
+        self, group_chat_id: int
+    ) -> list[GroupSettlement]:
+        async with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM group_settlements WHERE group_chat_id = ? ORDER BY settled_at ASC, id ASC",
+                (group_chat_id,),
+            ).fetchall()
+            return [
+                GroupSettlement(
+                    id=r["id"],
+                    group_chat_id=r["group_chat_id"],
+                    from_tg_id=r["from_tg_id"],
+                    from_name=r["from_name"],
+                    to_tg_id=r["to_tg_id"],
+                    to_name=r["to_name"],
+                    amount=Decimal(r["amount"]),
+                    currency=r["currency"],
+                    created_by_tg_id=r["created_by_tg_id"],
+                    settled_at=_iso_to_dt(r["settled_at"]),
+                )
+                for r in rows
+            ]
+
+    async def save_group_entry_splits(self, splits: list[GroupEntrySplit]) -> None:
+        if not splits:
+            return
+        async with self._lock:
+            for s in splits:
+                self._conn.execute(
+                    """
+                    INSERT INTO group_entry_splits (group_entry_id, member_tg_id, member_name, share_amount)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(group_entry_id, member_tg_id) DO UPDATE SET
+                        share_amount = excluded.share_amount,
+                        member_name = excluded.member_name
+                    """,
+                    (s.group_entry_id, s.member_tg_id, s.member_name, str(s.share_amount)),
+                )
+            self._conn.commit()
+
+    async def list_group_entry_splits(
+        self, entry_ids: list[int]
+    ) -> dict[int, list[GroupEntrySplit]]:
+        if not entry_ids:
+            return {}
+        async with self._lock:
+            placeholders = ",".join("?" for _ in entry_ids)
+            rows = self._conn.execute(
+                f"SELECT * FROM group_entry_splits WHERE group_entry_id IN ({placeholders})",
+                entry_ids,
+            ).fetchall()
+            out: dict[int, list[GroupEntrySplit]] = {}
+            for r in rows:
+                out.setdefault(int(r["group_entry_id"]), []).append(
+                    GroupEntrySplit(
+                        id=r["id"],
+                        group_entry_id=r["group_entry_id"],
+                        member_tg_id=r["member_tg_id"],
+                        member_name=r["member_name"],
+                        share_amount=Decimal(r["share_amount"]),
+                    )
+                )
+            return out
+
+    async def get_or_create_active_trip(
+        self, group_chat_id: int, default_name: str = "Current"
+    ) -> GroupTrip:
+        async with self._lock:
+            r = self._conn.execute(
+                """
+                SELECT * FROM group_trips
+                WHERE group_chat_id = ? AND is_active = 1
+                ORDER BY id DESC LIMIT 1
+                """,
+                (group_chat_id,),
+            ).fetchone()
+            if r is None:
+                now = _dt_to_iso(datetime.now(timezone.utc))
+                cur = self._conn.execute(
+                    "INSERT INTO group_trips (group_chat_id, name, is_active, started_at) VALUES (?, ?, 1, ?)",
+                    (group_chat_id, default_name[:80], now),
+                )
+                self._conn.commit()
+                r = self._conn.execute(
+                    "SELECT * FROM group_trips WHERE id = ?", (cur.lastrowid,)
+                ).fetchone()
+            return GroupTrip(
+                id=r["id"],
+                group_chat_id=r["group_chat_id"],
+                name=r["name"],
+                is_active=bool(r["is_active"]),
+                started_at=_iso_to_dt(r["started_at"]),
+                ended_at=_iso_to_dt(r["ended_at"]) if r["ended_at"] else None,
+            )
+
+    async def archive_and_start_trip(
+        self, group_chat_id: int, new_name: str
+    ) -> GroupTrip:
+        async with self._lock:
+            now = _dt_to_iso(datetime.now(timezone.utc))
+            self._conn.execute(
+                "UPDATE group_trips SET is_active = 0, ended_at = ? WHERE group_chat_id = ? AND is_active = 1",
+                (now, group_chat_id),
+            )
+            cur = self._conn.execute(
+                "INSERT INTO group_trips (group_chat_id, name, is_active, started_at) VALUES (?, ?, 1, ?)",
+                (group_chat_id, new_name.strip()[:80], now),
+            )
+            self._conn.commit()
+            r = self._conn.execute(
+                "SELECT * FROM group_trips WHERE id = ?", (cur.lastrowid,)
+            ).fetchone()
+            return GroupTrip(
+                id=r["id"],
+                group_chat_id=r["group_chat_id"],
+                name=r["name"],
+                is_active=bool(r["is_active"]),
+                started_at=_iso_to_dt(r["started_at"]),
+                ended_at=_iso_to_dt(r["ended_at"]) if r["ended_at"] else None,
+            )
+
+    async def list_group_trips(self, group_chat_id: int) -> list[GroupTrip]:
+        async with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM group_trips WHERE group_chat_id = ? ORDER BY started_at DESC, id DESC",
+                (group_chat_id,),
+            ).fetchall()
+            return [
+                GroupTrip(
+                    id=r["id"],
+                    group_chat_id=r["group_chat_id"],
+                    name=r["name"],
+                    is_active=bool(r["is_active"]),
+                    started_at=_iso_to_dt(r["started_at"]),
+                    ended_at=_iso_to_dt(r["ended_at"]) if r["ended_at"] else None,
+                )
+                for r in rows
+            ]
+
+    async def assign_entries_to_trip(self, trip_id: int, entry_ids: list[int]) -> None:
+        if not entry_ids:
+            return
+        async with self._lock:
+            for eid in entry_ids:
+                self._conn.execute(
+                    """
+                    INSERT INTO group_trip_entries (group_entry_id, trip_id)
+                    VALUES (?, ?)
+                    ON CONFLICT(group_entry_id) DO UPDATE SET trip_id = excluded.trip_id
+                    """,
+                    (eid, trip_id),
+                )
+            self._conn.commit()
+
+    async def list_entry_ids_for_trip(self, trip_id: int) -> list[int]:
+        async with self._lock:
+            rows = self._conn.execute(
+                "SELECT group_entry_id FROM group_trip_entries WHERE trip_id = ?",
+                (trip_id,),
+            ).fetchall()
+            return [int(r["group_entry_id"]) for r in rows]
+
+    async def list_all_group_chat_ids(self) -> list[int]:
+        async with self._lock:
+            rows = self._conn.execute(
+                "SELECT DISTINCT group_chat_id FROM group_members"
+            ).fetchall()
+            return [int(r["group_chat_id"]) for r in rows]
+
+    async def has_group_summary_delivery(
+        self, group_chat_id: int, week_start: date
+    ) -> bool:
+        async with self._lock:
+            r = self._conn.execute(
+                "SELECT id FROM group_summary_deliveries WHERE group_chat_id = ? AND week_start = ?",
+                (group_chat_id, week_start.isoformat()),
+            ).fetchone()
+            return r is not None
+
+    async def record_group_summary_delivery(
+        self, group_chat_id: int, week_start: date
+    ) -> None:
+        async with self._lock:
+            now = _dt_to_iso(datetime.now(timezone.utc))
+            self._conn.execute(
+                """
+                INSERT OR IGNORE INTO group_summary_deliveries (group_chat_id, week_start, sent_at)
+                VALUES (?, ?, ?)
+                """,
+                (group_chat_id, week_start.isoformat(), now),
+            )
+            self._conn.commit()
 
     async def get_public_stats(self) -> dict[str, int]:
         async with self._lock:
