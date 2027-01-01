@@ -8,6 +8,7 @@ from app.bot.group_handler import compute_group_settlements
 from app.bot.handler import TrackerBotHandler
 from app.db.sqlite_repo import SQLiteRepository
 from app.domain.models import GroupEntry, GroupMember
+from app.miniapp.service import build_group_miniapp_dashboard, list_user_groups_payload
 from app.parser.hybrid import HybridParser
 
 
@@ -85,6 +86,7 @@ class TestGroupSupport(unittest.IsolatedAsyncioTestCase):
             parser=HybridParser(),
             default_timezone="Asia/Kolkata",
             default_currency="INR",
+            miniapp_url="https://blip-tracker.onrender.com/miniapp",
             bot_username="myblip_bot",
         )
 
@@ -261,6 +263,67 @@ class TestGroupSupport(unittest.IsolatedAsyncioTestCase):
         r_split = await self.handler.handle_update(_group_msg("/split", 101, "Asha"))
         self.assertIn("Total: ₹1,400 · 2 members · ₹700/person", r_split.text)
         self.assertNotIn("medicine", r_split.text)
+
+    async def test_group_miniapp_payload_access_guard_and_dashboard_cmd(self) -> None:
+        gid = -100999888
+        await self.handler.handle_update(_group_msg("/join", 101, "Asha", group_id=gid))
+        await self.handler.handle_update(_group_msg("/join", 102, "Rohan", group_id=gid))
+        await self.handler.handle_update(
+            _group_msg("/log dinner 1200", 101, "Asha", group_id=gid, group_title="Goa Trip")
+        )
+        await self.handler.handle_update(
+            _group_msg("/log cab 400", 102, "Rohan", group_id=gid, group_title="Goa Trip")
+        )
+        await self.handler.handle_update(
+            _group_msg(
+                "/log gym 45m",
+                101,
+                "Asha",
+                group_id=gid,
+                group_title="Goa Trip",
+                ts=datetime(2026, 12, 30, 10, 0, tzinfo=timezone.utc),
+            )
+        )
+
+        # User list of groups
+        groups = await list_user_groups_payload(self.repo, 101, default_currency="INR")
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0]["title"], "Goa Trip")
+        self.assertEqual(groups[0]["total_spent"], 1600.0)
+        self.assertEqual(groups[0]["your_net"], 400.0)
+
+        # Non-member cannot view group dashboard payload
+        self.assertIsNone(
+            await build_group_miniapp_dashboard(self.repo, gid, 999)
+        )
+
+        # Member receives full split, categories, leaderboard, and owner-scoped can_delete
+        payload = await build_group_miniapp_dashboard(
+            self.repo,
+            gid,
+            101,
+            now_utc=datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc),
+        )
+        self.assertIsNotNone(payload)
+        self.assertEqual(payload["group"]["title"], "Goa Trip")
+        self.assertEqual(payload["split"]["per_person"], 800.0)
+        self.assertEqual(
+            payload["split"]["transfers"],
+            [{"from_name": "Rohan", "to_name": "Asha", "amount": 400.0}],
+        )
+        self.assertEqual(len(payload["categories"]), 2)
+        self.assertEqual(payload["leaderboard"]["rows"][0]["name"], "Asha")
+        self.assertEqual(payload["leaderboard"]["rows"][0]["days_active"], 1)
+
+        by_item = {e["item"]: e for e in payload["entries"]}
+        self.assertTrue(by_item["dinner"]["can_delete"])
+        self.assertFalse(by_item["cab"]["can_delete"])
+
+        # /dashboard in a group returns a t.me startapp URL button (valid in groups)
+        r_dash = await self.handler.handle_update(_group_msg("/dashboard", 101, "Asha", group_id=gid))
+        btn = r_dash.reply_markup["inline_keyboard"][0][0]
+        self.assertEqual(btn["url"], f"https://t.me/myblip_bot?startapp=grp_{gid}")
+        self.assertNotIn("web_app", btn)
 
 
 if __name__ == "__main__":
