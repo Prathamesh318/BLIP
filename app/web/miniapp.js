@@ -14,6 +14,11 @@
     kindFilter: "all",
     search: "",
     data: null,
+    activeTab: "overview",
+    groups: [],
+    activeGroupId: null,
+    groupData: null,
+    groupKindFilter: "all",
   };
 
   function money(amount, currency) {
@@ -312,6 +317,248 @@
     renderAll();
   }
 
+  function renderGroupSwitcher() {
+    const wrap = document.getElementById("group-switcher");
+    const empty = document.getElementById("groups-empty");
+    const content = document.getElementById("group-content");
+    wrap.innerHTML = "";
+
+    if (!state.groups || state.groups.length === 0) {
+      wrap.hidden = true;
+      content.hidden = true;
+      empty.hidden = false;
+      return;
+    }
+
+    empty.hidden = true;
+    wrap.hidden = false;
+    state.groups.forEach((g) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `grp-pill ${g.group_chat_id === state.activeGroupId ? "active" : ""}`;
+      btn.textContent = `${g.title} (${g.member_count})`;
+      btn.addEventListener("click", async () => {
+        state.activeGroupId = g.group_chat_id;
+        renderGroupSwitcher();
+        await loadGroupDetail(g.group_chat_id);
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function renderGroupLogs() {
+    const list = document.getElementById("grp-logs-list");
+    list.innerHTML = "";
+    const entries = (state.groupData && state.groupData.entries) || [];
+    const filtered = entries.filter((e) => {
+      if (state.groupKindFilter !== "all" && e.kind !== state.groupKindFilter) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<div class="card empty-msg">No group activity yet. Try adding an expense or habit above!</div>';
+      return;
+    }
+
+    filtered.forEach((e) => {
+      const row = document.createElement("div");
+      row.className = "log-item";
+
+      const main = document.createElement("div");
+      main.className = "log-main";
+      main.innerHTML = `<div class="log-title">${e.item}</div><div class="log-sub">${e.paid_by_name} · ${e.category} · ${e.date_label} ${e.time_local}</div>`;
+
+      const right = document.createElement("div");
+      right.className = "log-right";
+
+      const val = document.createElement("span");
+      val.className = `log-val ${e.kind}`;
+      if (e.kind === "expense") {
+        val.textContent = money(e.amount, e.currency);
+      } else if (e.unit && e.unit !== "count") {
+        val.textContent = `${Number(e.value).toLocaleString()} ${e.unit}`;
+      } else {
+        val.textContent = "done";
+      }
+      right.appendChild(val);
+
+      if (e.can_delete) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "icon-btn del";
+        delBtn.textContent = "✕";
+        delBtn.title = "Remove your entry";
+        delBtn.addEventListener("click", async () => {
+          try {
+            await api(`/api/v1/miniapp/groups/${state.activeGroupId}/entries/${e.id}`, {
+              method: "DELETE",
+            });
+            showToast("Removed");
+            await loadGroupDetail(state.activeGroupId);
+          } catch (err) {
+            showToast(err.message);
+          }
+        });
+        right.appendChild(delBtn);
+      }
+
+      row.append(main, right);
+      list.appendChild(row);
+    });
+  }
+
+  function renderGroupDetail() {
+    const d = state.groupData;
+    const content = document.getElementById("group-content");
+    if (!d) {
+      content.hidden = true;
+      return;
+    }
+    content.hidden = false;
+
+    const cur = d.group.currency;
+    document.getElementById("grp-title").textContent = d.group.title;
+    document.getElementById("grp-total").textContent = money(d.split.total_spent, cur);
+    document.getElementById("grp-meta").textContent =
+      `${d.group.member_count} members · ${money(d.split.per_person, cur)}/person`;
+
+    const netEl = document.getElementById("grp-your-net");
+    const yourNet = Number(d.split.your_net || 0);
+    if (d.group.expense_count === 0) {
+      netEl.textContent = "";
+    } else if (yourNet > 0.01) {
+      netEl.textContent = `You get +${money(yourNet, cur)}`;
+      netEl.classList.remove("up");
+    } else if (yourNet < -0.01) {
+      netEl.textContent = `You owe ${money(-yourNet, cur)}`;
+      netEl.classList.add("up");
+    } else {
+      netEl.textContent = "Settled";
+      netEl.classList.remove("up");
+    }
+
+    const balWrap = document.getElementById("grp-balances");
+    balWrap.innerHTML = "";
+    d.split.balances.forEach((b) => {
+      const row = document.createElement("div");
+      row.className = "grp-bal-row";
+      const cls = b.net > 0.01 ? "pos" : b.net < -0.01 ? "neg" : "neu";
+      const balLabel = b.net > 0.01
+        ? `+${money(b.net, cur)}`
+        : b.net < -0.01
+          ? `-${money(-b.net, cur)}`
+          : "settled";
+      const nameTxt = b.is_you ? `${b.name} (you)` : b.name;
+      row.innerHTML = `
+        <span>${nameTxt}</span>
+        <strong>${money(b.paid, cur)}</strong>
+        <em class="${cls}">${balLabel}</em>
+      `;
+      balWrap.appendChild(row);
+    });
+
+    const settleWrap = document.getElementById("grp-settle");
+    settleWrap.innerHTML = "";
+    if (d.split.transfers && d.split.transfers.length > 0) {
+      settleWrap.hidden = false;
+      const kicker = document.createElement("div");
+      kicker.className = "grp-settle-k";
+      kicker.textContent = "Settle up";
+      settleWrap.appendChild(kicker);
+      d.split.transfers.forEach((t) => {
+        const div = document.createElement("div");
+        div.className = "grp-settle-row";
+        div.textContent = `${t.from_name} → ${t.to_name}: ${money(t.amount, cur)}`;
+        settleWrap.appendChild(div);
+      });
+    } else {
+      settleWrap.hidden = true;
+    }
+
+    const catsWrap = document.getElementById("grp-cats");
+    const catsCount = document.getElementById("grp-exp-count");
+    catsCount.textContent = `${d.group.expense_count} expense${d.group.expense_count === 1 ? "" : "s"}`;
+    catsWrap.innerHTML = "";
+    if (d.categories.length === 0) {
+      catsWrap.innerHTML = '<div class="empty-msg">No shared expenses logged yet.</div>';
+    } else {
+      d.categories.slice(0, 6).forEach((c, i) => {
+        const color = COLORS[i % COLORS.length];
+        const row = document.createElement("div");
+        row.className = "grp-cat-row";
+        row.innerHTML = `
+          <span class="grp-cat-name">${c.category}</span>
+          <div class="track"><div class="fill" style="width:${Math.max(4, c.share_pct)}%;background:${color}"></div></div>
+          <span class="grp-cat-amt">${money(c.total, cur)} (${Math.round(c.share_pct)}%)</span>
+        `;
+        catsWrap.appendChild(row);
+      });
+    }
+
+    document.getElementById("grp-board-week").textContent = d.leaderboard.week_label;
+    const boardWrap = document.getElementById("grp-board");
+    boardWrap.innerHTML = "";
+    if (d.leaderboard.rows.length === 0) {
+      boardWrap.innerHTML = '<div class="empty-msg">No habits logged in this group this week.</div>';
+    } else {
+      const medals = ["🥇", "🥈", "🥉"];
+      d.leaderboard.rows.forEach((r, idx) => {
+        const div = document.createElement("div");
+        div.className = "grp-board-row";
+        const prefix = idx < 3 ? medals[idx] : `${idx + 1}.`;
+        const nameTxt = r.is_you ? `${r.name} (you)` : r.name;
+        div.innerHTML = `
+          <span class="medal">${prefix}</span>
+          <strong>${nameTxt}</strong>
+          <span class="meta">${r.days_active}/7d · ${r.log_count} log${r.log_count === 1 ? "" : "s"}</span>
+        `;
+        boardWrap.appendChild(div);
+      });
+    }
+
+    renderGroupLogs();
+  }
+
+  async function loadGroupDetail(groupId) {
+    if (!groupId) return;
+    const payload = await api(`/api/v1/miniapp/groups/${groupId}`);
+    state.groupData = payload;
+    renderGroupDetail();
+  }
+
+  async function loadGroups(preferredGroupId = null) {
+    const resp = await api("/api/v1/miniapp/groups");
+    state.groups = resp.groups || [];
+    if (state.groups.length === 0) {
+      state.activeGroupId = null;
+      state.groupData = null;
+      renderGroupSwitcher();
+      return;
+    }
+    const match = preferredGroupId
+      ? state.groups.find((g) => g.group_chat_id === preferredGroupId)
+      : null;
+    if (match) {
+      state.activeGroupId = match.group_chat_id;
+    } else if (!state.groups.some((g) => g.group_chat_id === state.activeGroupId)) {
+      state.activeGroupId = state.groups[0].group_chat_id;
+    }
+    renderGroupSwitcher();
+    await loadGroupDetail(state.activeGroupId);
+  }
+
+  function switchTab(tabName) {
+    state.activeTab = tabName;
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === tabName);
+    });
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+      p.classList.toggle("active", p.id === `tab-${tabName}`);
+    });
+    const rangeToggle = document.querySelector(".range-toggle");
+    if (rangeToggle) rangeToggle.hidden = tabName === "groups";
+  }
+
   function init() {
     if (!initData) {
       document.getElementById("auth-gate").hidden = false;
@@ -328,12 +575,41 @@
     });
 
     document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+      btn.addEventListener("click", async () => {
+        const nextTab = btn.dataset.tab;
+        switchTab(nextTab);
+        if (nextTab === "groups") {
+          await loadGroups().catch(() => {});
+        }
       });
+    });
+
+    document.querySelectorAll(".grp-filter-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".grp-filter-chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        state.groupKindFilter = chip.dataset.gkind;
+        renderGroupLogs();
+      });
+    });
+
+    document.getElementById("grp-add-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!state.activeGroupId) return;
+      const input = document.getElementById("grp-add-input");
+      const text = input.value.trim();
+      if (!text) return;
+      try {
+        await api(`/api/v1/miniapp/groups/${state.activeGroupId}/entries`, {
+          method: "POST",
+          body: JSON.stringify({ text }),
+        });
+        input.value = "";
+        showToast("Logged to group!");
+        await loadGroupDetail(state.activeGroupId);
+      } catch (err) {
+        showToast(err.message);
+      }
     });
 
     document.querySelectorAll(".filter-chip").forEach((chip) => {
@@ -413,7 +689,23 @@
       }
     });
 
-    loadDashboard().catch(() => {});
+    const params = new URLSearchParams(window.location.search);
+    const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
+    const openGroups = params.get("tab") === "groups" || startParam === "groups" || startParam.startsWith("grp_");
+    let preferredGroupId = null;
+    if (params.get("group") && /^-?\d+$/.test(params.get("group"))) {
+      preferredGroupId = Number(params.get("group"));
+    } else if (startParam.startsWith("grp_") && /^-?\d+$/.test(startParam.slice(4))) {
+      preferredGroupId = Number(startParam.slice(4));
+    }
+
+    if (openGroups) {
+      switchTab("groups");
+      loadDashboard().catch(() => {});
+      loadGroups(preferredGroupId).catch(() => {});
+    } else {
+      loadDashboard().catch(() => {});
+    }
   }
 
   if (document.readyState === "loading") {
