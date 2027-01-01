@@ -5,8 +5,8 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Literal
 
-EntryKind = Literal["expense", "habit"]
-ParserSource = Literal["rule", "llm"]
+EntryKind = Literal["expense", "habit", "income"]
+ParserSource = Literal["rule", "llm", "ocr", "voice"]
 
 
 @dataclass(slots=True)
@@ -103,6 +103,8 @@ class WeeklySummary:
     categories: list[CategorySpend]
     top_expense: LogEntry | None
     habits: list[HabitConsistency]
+    total_income: Decimal = Decimal("0")
+    coach_tip: str | None = None
 
 
 @dataclass(slots=True)
@@ -170,6 +172,8 @@ class MonthlySummary:
     categories: list[CategorySpend]
     top_expense: LogEntry | None
     habits: list[MonthlyHabitStat]
+    total_income: Decimal = Decimal("0")
+    coach_tip: str | None = None
 
 
 @dataclass(slots=True)
@@ -197,4 +201,74 @@ class GroupEntry:
     unit: str | None = None
     occurred_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    id: int | None = None
+
+
+@dataclass(slots=True)
+class CategoryBudget:
+    user_id: int
+    category: str
+    limit_amount: Decimal
+    period: Literal["week", "month"] = "month"
+    id: int | None = None
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+@dataclass(slots=True)
+class PendingMediaLog:
+    user_id: int
+    token: str
+    kind: EntryKind
+    item: str
+    category: str
+    raw_text: str
+    amount: Decimal | None = None
+    currency: str = "INR"
+    value: float | None = None
+    unit: str | None = None
+    date_label: str | None = None
+    occurred_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    id: int | None = None
+
+
+@dataclass(slots=True)
+class UserUpiProfile:
+    telegram_user_id: int
+    upi_id: str
+    display_name: str
+    id: int | None = None
+    updated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+@dataclass(slots=True)
+class GroupSettlement:
+    group_chat_id: int
+    from_tg_id: int
+    from_name: str
+    to_tg_id: int
+    to_name: str
+    amount: Decimal
+    currency: str = "INR"
+    created_by_tg_id: int | None = None
+    settled_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    id: int | None = None
+
+
+@dataclass(slots=True)
+class GroupEntrySplit:
+    group_entry_id: int
+    member_tg_id: int
+    member_name: str
+    share_amount: Decimal
+    id: int | None = None
+
+
+@dataclass(slots=True)
+class GroupTrip:
+    group_chat_id: int
+    name: str
+    is_active: bool = True
+    started_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    ended_at: datetime | None = None
     id: int | None = None
