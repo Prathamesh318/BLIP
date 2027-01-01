@@ -12,6 +12,16 @@ async def deliver_bot_reply(tg_client: TelegramBotClient, reply: BotReply) -> No
             text=reply.callback_toast,
         )
 
+    if reply.photo_bytes is not None:
+        await tg_client.send_photo(
+            chat_id=reply.chat_id,
+            content=reply.photo_bytes,
+            filename=reply.photo_filename or "blip.png",
+            caption=reply.text,
+            reply_markup=reply.reply_markup,
+        )
+        return
+
     if reply.document_bytes is not None and reply.document_filename:
         await tg_client.send_document(
             chat_id=reply.chat_id,
