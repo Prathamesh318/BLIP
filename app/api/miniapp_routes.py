@@ -6,10 +6,10 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from app.domain.models import GroupEntry, LogEntry, UserProfile
+from app.domain.models import GroupEntry, GroupSettlement, LogEntry, UserProfile
 from app.miniapp.auth import VerifiedWebAppUser, verify_telegram_init_data
 from app.miniapp.service import (
     build_group_miniapp_dashboard,
@@ -17,6 +17,8 @@ from app.miniapp.service import (
     list_user_groups_payload,
 )
 from app.parser.dates import extract_relative_date
+from app.parser.tags import extract_tags
+from app.summary.export import build_entries_csv
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
@@ -37,6 +39,18 @@ class GoalCreateRequest(BaseModel):
     target_value: float = Field(..., gt=0)
     period: str = Field(..., pattern="^(day|week)$")
     unit: str | None = Field(default=None, max_length=16)
+
+
+class CategoryBudgetRequest(BaseModel):
+    category: str = Field(..., min_length=1, max_length=32)
+    limit_amount: float = Field(..., gt=0)
+    period: str = Field(default="month", pattern="^(week|month)$")
+
+
+class MarkPaidRequest(BaseModel):
+    from_tg_id: int
+    to_tg_id: int
+    amount: float = Field(..., gt=0)
 
 
 async def _verify_init_data(
@@ -87,12 +101,58 @@ def create_miniapp_router() -> APIRouter:
     async def miniapp_dashboard(
         request: Request,
         range_name: str = Query(default="month", alias="range", pattern="^(week|month)$"),
+        month: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
         x_telegram_init_data: str | None = Header(default=None),
     ) -> dict[str, Any]:
         user = await _authenticate_miniapp_user(request, x_telegram_init_data)
         return await build_miniapp_dashboard(
-            request.app.state.repo, user, range_name=range_name
+            request.app.state.repo, user, range_name=range_name, month_override=month
         )
+
+    @router.get("/api/v1/miniapp/export")
+    async def miniapp_export_csv(
+        request: Request,
+        x_telegram_init_data: str | None = Header(default=None),
+    ) -> Response:
+        user = await _authenticate_miniapp_user(request, x_telegram_init_data)
+        assert user.id is not None
+        repo = request.app.state.repo
+        entries = await repo.list_all_entries_for_user(user.id)
+        tags_by_entry = await repo.list_tags_for_entries(
+            [e.id for e in entries if e.id is not None]
+        )
+        csv_bytes = build_entries_csv(entries, user.timezone, tags_by_entry=tags_by_entry)
+        return Response(
+            content=csv_bytes,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="blip-export.csv"'},
+        )
+
+    @router.post("/api/v1/miniapp/category-budgets")
+    async def miniapp_save_category_budget(
+        request: Request,
+        body: CategoryBudgetRequest,
+        x_telegram_init_data: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        user = await _authenticate_miniapp_user(request, x_telegram_init_data)
+        assert user.id is not None
+        saved = await request.app.state.repo.upsert_category_budget(
+            user.id, body.category, Decimal(str(body.limit_amount)), period=body.period
+        )
+        return {"ok": True, "category": saved.category}
+
+    @router.delete("/api/v1/miniapp/category-budgets/{category}")
+    async def miniapp_delete_category_budget(
+        request: Request,
+        category: str,
+        x_telegram_init_data: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        user = await _authenticate_miniapp_user(request, x_telegram_init_data)
+        assert user.id is not None
+        ok = await request.app.state.repo.delete_category_budget(user.id, category)
+        if not ok:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Budget not found")
+        return {"ok": True}
 
     @router.post("/api/v1/miniapp/entries")
     async def miniapp_quick_add(
@@ -106,20 +166,21 @@ def create_miniapp_router() -> APIRouter:
         parser = request.app.state.parser
 
         now_utc = datetime.now(timezone.utc)
-        date_info = extract_relative_date(body.text, now_utc, user.timezone)
+        text_no_tags, tags = extract_tags(body.text)
+        date_info = extract_relative_date(text_no_tags, now_utc, user.timezone)
         parsed = await parser.parse(
             date_info.cleaned_text, default_currency=user.currency
         )
         if not parsed.entries:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Try a note like 'auto 140', 'gym 45m', or 'yesterday lunch 250'.",
+                detail="Try a note like 'auto 140 #commute', 'gym 45m', or 'salary 60000'.",
             )
 
         alias_map = {a.alias_key: a.category for a in await repo.list_user_aliases(user.id)}
         to_create: list[LogEntry] = []
         for p in parsed.entries:
-            cat = alias_map.get(p.item, p.category)
+            cat = alias_map.get(p.item, p.category) if p.kind == "expense" else p.category
             to_create.append(
                 LogEntry(
                     user_id=user.id,
@@ -138,6 +199,10 @@ def create_miniapp_router() -> APIRouter:
                 )
             )
         created = await repo.create_entries(to_create)
+        if tags:
+            for e in created:
+                if e.id is not None:
+                    await repo.add_entry_tags(user.id, e.id, tags)
         return {"created": len(created)}
 
     @router.patch("/api/v1/miniapp/entries/{entry_id}")
@@ -343,5 +408,36 @@ def create_miniapp_router() -> APIRouter:
                 detail="Entry not found or only the person who logged it can remove it.",
             )
         return {"ok": True, "id": deleted.id}
+
+    @router.post("/api/v1/miniapp/groups/{group_chat_id}/settle")
+    async def miniapp_group_mark_paid(
+        request: Request,
+        group_chat_id: int,
+        body: MarkPaidRequest,
+        x_telegram_init_data: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        verified = await _verify_init_data(request, x_telegram_init_data)
+        settings = request.app.state.settings
+        repo = request.app.state.repo
+        members = await repo.list_group_members(group_chat_id)
+        member_map = {m.telegram_user_id: m.display_name for m in members}
+        if verified.telegram_user_id not in member_map:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Join this group in Telegram with /join first.",
+            )
+        await repo.create_group_settlement(
+            GroupSettlement(
+                group_chat_id=group_chat_id,
+                from_tg_id=body.from_tg_id,
+                from_name=member_map.get(body.from_tg_id, "Member"),
+                to_tg_id=body.to_tg_id,
+                to_name=member_map.get(body.to_tg_id, "Member"),
+                amount=Decimal(str(body.amount)).quantize(Decimal("0.01")),
+                currency=settings.default_currency,
+                created_by_tg_id=verified.telegram_user_id,
+            )
+        )
+        return {"ok": True}
 
     return router
