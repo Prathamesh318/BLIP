@@ -6,6 +6,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app.currency.converter import convert_amount
 from app.db.repository_protocol import TrackerRepository
 from app.domain.models import (
     CategorySpend,
@@ -17,6 +18,7 @@ from app.domain.models import (
     UserProfile,
     WeeklySummary,
 )
+from app.summary.coach import generate_monthly_coach_tip, generate_weekly_coach_tip
 
 CURRENCY_PREFIX = {
     "INR": "₹",
@@ -103,28 +105,37 @@ async def build_weekly_summary(
     entries = await repo.list_entries_between(user.id, start_utc, end_utc)
     prev_entries = await repo.list_entries_between(user.id, prev_start_utc, start_utc)
 
-    # Expenses
+    # Expenses & Income (multi-currency rolled into user's home currency)
     total_spent = Decimal("0")
+    total_income = Decimal("0")
     cat_totals: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
     cat_counts: dict[str, int] = defaultdict(int)
     spending_dates: set[date] = set()
     expense_count = 0
     top_expense: LogEntry | None = None
+    top_converted = Decimal("0")
 
     for entry in entries:
+        if entry.kind == "income" and entry.amount is not None:
+            total_income += convert_amount(entry.amount, entry.currency, user.currency)
+            continue
         if entry.kind == "expense" and entry.amount is not None:
+            conv = convert_amount(entry.amount, entry.currency, user.currency)
             expense_count += 1
-            total_spent += entry.amount
-            cat_totals[entry.category] += entry.amount
+            total_spent += conv
+            cat_totals[entry.category] += conv
             cat_counts[entry.category] += 1
             spending_dates.add(entry.occurred_at.astimezone(tz).date())
-            if top_expense is None or (
-                top_expense.amount is not None and entry.amount > top_expense.amount
-            ):
+            if top_expense is None or conv > top_converted:
                 top_expense = entry
+                top_converted = conv
 
     prev_week_spent = sum(
-        (e.amount for e in prev_entries if e.kind == "expense" and e.amount is not None),
+        (
+            convert_amount(e.amount, e.currency, user.currency)
+            for e in prev_entries
+            if e.kind == "expense" and e.amount is not None
+        ),
         Decimal("0"),
     )
 
@@ -196,7 +207,7 @@ async def build_weekly_summary(
 
     habits.sort(key=lambda h: (-h.days_active, -h.entries_count, h.item))
 
-    return WeeklySummary(
+    summary = WeeklySummary(
         week_start=week_start,
         week_end=week_end,
         currency=user.currency,
@@ -209,20 +220,23 @@ async def build_weekly_summary(
         categories=categories,
         top_expense=top_expense,
         habits=habits,
+        total_income=total_income,
     )
+    summary.coach_tip = generate_weekly_coach_tip(summary)
+    return summary
 
 
 def format_weekly_summary(summary: WeeklySummary) -> str:
     date_span = f"{summary.week_start.strftime('%d %b')} – {summary.week_end.strftime('%d %b')}"
     lines: list[str] = [f"Sunday Summary ({date_span})"]
 
-    if summary.expense_count == 0 and not summary.habits:
+    if summary.expense_count == 0 and summary.total_income == 0 and not summary.habits:
         lines.append("")
         lines.append("Nothing logged this week yet.")
         lines.append('Send notes like "auto 140", "gym 45m", or "walk 5200" anytime.')
         return "\n".join(lines)
 
-    # Spending block
+    # Spending & Income block
     lines.append("")
     spent_str = format_currency(summary.total_spent, summary.currency)
     delta_str = ""
@@ -233,6 +247,13 @@ def format_weekly_summary(summary: WeeklySummary) -> str:
     lines.append(
         f"Spending: {spent_str} ({summary.expense_count} logs, {summary.spending_days}d{delta_str})"
     )
+    if summary.total_income > 0:
+        inc_str = format_currency(summary.total_income, summary.currency)
+        net = summary.total_income - summary.total_spent
+        rate = round(float((net / summary.total_income) * Decimal("100")))
+        lines.append(
+            f"Income: {inc_str} · Net: {format_currency(net, summary.currency)} ({rate}% saved)"
+        )
 
     if summary.weekly_budget is not None and summary.weekly_budget > 0:
         budget_str = format_currency(summary.weekly_budget, summary.currency)
@@ -271,6 +292,10 @@ def format_weekly_summary(summary: WeeklySummary) -> str:
             lines.append(
                 f"• {habit.item}: {habit.days_active}/7d{vol_part} · {dots}{delta}{goal_part}"
             )
+
+    if summary.coach_tip:
+        lines.append("")
+        lines.append(f"Coach: {summary.coach_tip}")
 
     return "\n".join(lines)
 
@@ -336,26 +361,35 @@ async def build_monthly_summary(
     }
 
     total_spent = Decimal("0")
+    total_income = Decimal("0")
     cat_totals: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
     cat_counts: dict[str, int] = defaultdict(int)
     spending_dates: set[date] = set()
     expense_count = 0
     top_expense: LogEntry | None = None
+    top_converted = Decimal("0")
 
     for entry in entries:
+        if entry.kind == "income" and entry.amount is not None:
+            total_income += convert_amount(entry.amount, entry.currency, user.currency)
+            continue
         if entry.kind == "expense" and entry.amount is not None:
+            conv = convert_amount(entry.amount, entry.currency, user.currency)
             expense_count += 1
-            total_spent += entry.amount
-            cat_totals[entry.category] += entry.amount
+            total_spent += conv
+            cat_totals[entry.category] += conv
             cat_counts[entry.category] += 1
             spending_dates.add(entry.occurred_at.astimezone(tz).date())
-            if top_expense is None or (
-                top_expense.amount is not None and entry.amount > top_expense.amount
-            ):
+            if top_expense is None or conv > top_converted:
                 top_expense = entry
+                top_converted = conv
 
     prev_month_spent = sum(
-        (e.amount for e in prev_entries if e.kind == "expense" and e.amount is not None),
+        (
+            convert_amount(e.amount, e.currency, user.currency)
+            for e in prev_entries
+            if e.kind == "expense" and e.amount is not None
+        ),
         Decimal("0"),
     )
 
@@ -415,7 +449,7 @@ async def build_monthly_summary(
 
     habits.sort(key=lambda h: (-h.days_active, -h.entries_count, h.item))
 
-    return MonthlySummary(
+    summary = MonthlySummary(
         year=year,
         month=month,
         days_in_month=days_in_month,
@@ -428,14 +462,17 @@ async def build_monthly_summary(
         categories=categories,
         top_expense=top_expense,
         habits=habits,
+        total_income=total_income,
     )
+    summary.coach_tip = generate_monthly_coach_tip(summary)
+    return summary
 
 
 def format_monthly_summary(summary: MonthlySummary) -> str:
     month_label = date(summary.year, summary.month, 1).strftime("%B %Y")
     lines: list[str] = [f"Monthly Recap ({month_label})"]
 
-    if summary.expense_count == 0 and not summary.habits:
+    if summary.expense_count == 0 and summary.total_income == 0 and not summary.habits:
         lines.append("")
         lines.append("Nothing logged this month yet.")
         return "\n".join(lines)
@@ -452,6 +489,13 @@ def format_monthly_summary(summary: MonthlySummary) -> str:
     lines.append(
         f"Spending: {spent_str} ({summary.expense_count} logs, {summary.spending_days}d{delta_str})"
     )
+    if summary.total_income > 0:
+        inc_str = format_currency(summary.total_income, summary.currency)
+        net = summary.total_income - summary.total_spent
+        rate = round(float((net / summary.total_income) * Decimal("100")))
+        lines.append(
+            f"Income: {inc_str} · Net: {format_currency(net, summary.currency)} ({rate}% saved)"
+        )
 
     for cat in summary.categories[:6]:
         cat_amt = format_currency(cat.total, summary.currency)
@@ -475,6 +519,10 @@ def format_monthly_summary(summary: MonthlySummary) -> str:
                 f"• {h.item}: {h.days_active}/{h.days_in_month}d{vol_part}{goal_part}"
             )
 
+    if summary.coach_tip:
+        lines.append("")
+        lines.append(f"Coach: {summary.coach_tip}")
+
     return "\n".join(lines)
 
 
@@ -486,15 +534,29 @@ def format_today_snapshot(
         return f"{header}\nNo entries logged today yet."
 
     expenses = [e for e in entries if e.kind == "expense" and e.amount is not None]
+    incomes = [e for e in entries if e.kind == "income" and e.amount is not None]
     habits = [e for e in entries if e.kind == "habit"]
 
     lines: list[str] = [header]
     if expenses:
-        total = sum((e.amount for e in expenses if e.amount is not None), Decimal("0"))
+        total = sum(
+            (convert_amount(e.amount, e.currency, user.currency) for e in expenses if e.amount is not None),
+            Decimal("0"),
+        )
         lines.append(f"Spent: {format_currency(total, user.currency)}")
         for e in expenses:
             amt_str = format_currency(e.amount or Decimal("0"), e.currency)
             lines.append(f"• #{e.id} {e.item}: {amt_str} ({e.category})")
+
+    if incomes:
+        inc_total = sum(
+            (convert_amount(e.amount, e.currency, user.currency) for e in incomes if e.amount is not None),
+            Decimal("0"),
+        )
+        lines.append(f"Income: +{format_currency(inc_total, user.currency)}")
+        for inc in incomes:
+            amt_str = format_currency(inc.amount or Decimal("0"), inc.currency)
+            lines.append(f"• #{inc.id} {inc.item}: +{amt_str}")
 
     if habits:
         lines.append("Habits:")
