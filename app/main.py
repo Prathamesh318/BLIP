@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.api.miniapp_routes import create_miniapp_router
+from app.api.pay_routes import create_pay_router
 from app.api.routes import create_router
 from app.bot.delivery import deliver_bot_reply
 from app.bot.handler import TrackerBotHandler
@@ -22,6 +23,8 @@ from app.db.repository_protocol import TrackerRepository
 from app.db.sqlite_repo import SQLiteRepository
 from app.parser.hybrid import HybridParser
 from app.parser.llm import LLMFallbackParser, LLMParserConfig
+from app.parser.media import MediaParser
+from app.scheduler.group_summary_job import run_group_sunday_summary_dispatch
 from app.scheduler.nudge_job import run_daily_nudge_dispatch
 from app.scheduler.recurring_job import run_recurring_dispatch
 from app.scheduler.sunday_job import run_sunday_summary_dispatch
@@ -51,6 +54,14 @@ async def _sunday_scheduler_loop(
                 )
                 if sent:
                     logger.info("Dispatched %d Sunday summaries", sent)
+                grp_sent = await run_group_sunday_summary_dispatch(
+                    app.state.repo,
+                    tg_client.send_message,
+                    default_timezone=app.state.settings.default_timezone,
+                    default_currency=app.state.settings.default_currency,
+                )
+                if grp_sent:
+                    logger.info("Dispatched %d group Sunday summaries", grp_sent)
             except Exception as exc:
                 logger.exception("Scheduler iteration failed: %s", exc)
         try:
@@ -127,19 +138,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         )
         parser = HybridParser(llm_parser=llm_parser)
+        public_base_url = ""
         miniapp_url = ""
         if cfg.telegram_webhook_url.strip().startswith("https://"):
             parts = urlsplit(cfg.telegram_webhook_url.strip())
-            miniapp_url = f"{parts.scheme}://{parts.netloc}/miniapp"
+            public_base_url = f"{parts.scheme}://{parts.netloc}"
+            miniapp_url = f"{public_base_url}/miniapp"
 
+        media_parser = MediaParser(
+            provider=cfg.llm_provider,
+            api_key=cfg.llm_api_key,
+            model=cfg.llm_model,
+            base_url=cfg.llm_base_url,
+            timeout_seconds=max(15.0, cfg.llm_timeout_seconds),
+        )
+        tg_client = TelegramBotClient(token=cfg.telegram_bot_token)
         bot_handler = TrackerBotHandler(
             repo=repo,
             parser=parser,
             default_timezone=cfg.default_timezone,
             default_currency=cfg.default_currency,
             miniapp_url=miniapp_url,
+            public_base_url=public_base_url,
+            media_parser=media_parser,
+            tg_client=tg_client,
         )
-        tg_client = TelegramBotClient(token=cfg.telegram_bot_token)
 
         app.state.settings = cfg
         app.state.repo = repo
@@ -211,6 +234,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.mount("/static", StaticFiles(directory=str(web_dir)), name="static")
     app.include_router(create_router())
     app.include_router(create_miniapp_router())
+    app.include_router(create_pay_router())
     return app
 
 
