@@ -658,6 +658,22 @@ class PostgresRepository:
             )
             return [_row_to_group_member(r) for r in result.scalars().all()]
 
+    async def list_group_ids_for_user(self, telegram_user_id: int) -> list[int]:
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(GroupMemberRow.group_chat_id)
+                .where(GroupMemberRow.telegram_user_id == telegram_user_id)
+                .order_by(desc(GroupMemberRow.joined_at))
+            )
+            seen: set[int] = set()
+            ids: list[int] = []
+            for gid in result.scalars().all():
+                val = int(gid)
+                if val not in seen:
+                    seen.add(val)
+                    ids.append(val)
+            return ids
+
     async def create_group_entries(
         self, entries: list[GroupEntry]
     ) -> list[GroupEntry]:
