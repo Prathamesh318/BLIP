@@ -150,6 +150,61 @@
       </section>
     </main>
 
+    <!-- Tab 4: Group Splits & Leaderboard -->
+    <main class="tab-panel" id="tab-groups">
+      <section class="card" id="groups-empty" hidden>
+        <h3>No groups joined yet</h3>
+        <p class="hint-text">Add Blip to a Telegram group with friends, roommates, or travel buddies, then send <code>/join</code> or <code>/log dinner 1200</code>. Your groups will appear right here.</p>
+      </section>
+
+      <div id="group-switcher" class="group-switcher" hidden></div>
+
+      <div id="group-content" class="group-content" hidden>
+        <section class="card hero-card">
+          <div class="hero-top">
+            <div>
+              <div class="card-kicker" id="grp-title">Group split</div>
+              <div class="hero-amount" id="grp-total">₹0</div>
+            </div>
+            <span class="delta-badge" id="grp-your-net"></span>
+          </div>
+          <div class="hero-meta" id="grp-meta">0 members · ₹0/person</div>
+          <div class="grp-balances" id="grp-balances"></div>
+          <div class="grp-settle" id="grp-settle" hidden></div>
+        </section>
+
+        <section class="card" id="grp-cats-card">
+          <div class="card-title-row">
+            <h3>Group spending</h3>
+            <span class="muted-sm" id="grp-exp-count"></span>
+          </div>
+          <div class="grp-cats" id="grp-cats"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title-row">
+            <h3>Habit leaderboard</h3>
+            <span class="muted-sm" id="grp-board-week"></span>
+          </div>
+          <div class="grp-board" id="grp-board"></div>
+        </section>
+
+        <section class="card">
+          <form id="grp-add-form" class="quick-add">
+            <input type="text" id="grp-add-input" placeholder='Group log: "dinner 1200" or "gym 45m"' autocomplete="off" />
+            <button type="submit" class="btn-accent">Add</button>
+          </form>
+          <div class="filter-row">
+            <button type="button" class="grp-filter-chip active" data-gkind="all">All</button>
+            <button type="button" class="grp-filter-chip" data-gkind="expense">Expenses</button>
+            <button type="button" class="grp-filter-chip" data-gkind="habit">Habits</button>
+          </div>
+        </section>
+
+        <div id="grp-logs-list" class="logs-list"></div>
+      </div>
+    </main>
+
     <!-- Bottom Tab Bar -->
     <nav class="tab-bar" aria-label="Dashboard tabs">
       <button type="button" class="tab-btn active" data-tab="overview">
@@ -163,6 +218,10 @@
       <button type="button" class="tab-btn" data-tab="goals">
         <span>🎯</span>
         <small>Goals</small>
+      </button>
+      <button type="button" class="tab-btn" data-tab="groups">
+        <span>👥</span>
+        <small>Groups</small>
       </button>
     </nav>
   </div>
