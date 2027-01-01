@@ -5,12 +5,14 @@ from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
+from app.bot.group_handler import compute_group_settlements
 from app.db.repository_protocol import TrackerRepository
 from app.domain.models import UserProfile
 from app.scheduler.recurring_job import format_recurring_rule
 from app.summary.service import (
     build_monthly_summary,
     build_weekly_summary,
+    get_week_bounds_utc,
     safe_zoneinfo,
 )
 
@@ -196,5 +198,180 @@ async def build_miniapp_dashboard(
         "heatmap": heatmap,
         "goals": goals_out,
         "recurring": recurring_out,
+        "entries": entries_out,
+    }
+
+
+def _resolve_group_title(group_chat_id: int, entries: list[Any]) -> str:
+    for e in reversed(entries):
+        if e.group_title and str(e.group_title).strip():
+            return str(e.group_title).strip()
+    return f"Group #{abs(group_chat_id) % 10000}"
+
+
+async def list_user_groups_payload(
+    repo: TrackerRepository,
+    telegram_user_id: int,
+    default_currency: str = "INR",
+) -> list[dict[str, Any]]:
+    """List groups the verified Telegram user belongs to with quick balance previews."""
+    group_ids = await repo.list_group_ids_for_user(telegram_user_id)
+    results: list[dict[str, Any]] = []
+    for gid in group_ids:
+        members = await repo.list_group_members(gid)
+        entries = await repo.list_group_entries(gid)
+        expenses = [e for e in entries if e.kind == "expense" and e.amount is not None]
+        total, _per_person, _paid, net, _transfers = compute_group_settlements(members, expenses)
+        results.append(
+            {
+                "group_chat_id": gid,
+                "title": _resolve_group_title(gid, entries),
+                "currency": default_currency,
+                "member_count": len(members),
+                "entry_count": len(entries),
+                "total_spent": float(total),
+                "your_net": float(net.get(telegram_user_id, Decimal("0"))),
+            }
+        )
+    return results
+
+
+async def build_group_miniapp_dashboard(
+    repo: TrackerRepository,
+    group_chat_id: int,
+    telegram_user_id: int,
+    default_timezone: str = "Asia/Kolkata",
+    default_currency: str = "INR",
+    now_utc: datetime | None = None,
+) -> dict[str, Any] | None:
+    """Build full JSON payload for one group's Mini App dashboard.
+
+    Returns None if telegram_user_id is not a member of group_chat_id.
+    """
+    members = await repo.list_group_members(group_chat_id)
+    member_ids = {m.telegram_user_id for m in members}
+    if telegram_user_id not in member_ids:
+        return None
+
+    ref_utc = now_utc or datetime.now(timezone.utc)
+    tz = safe_zoneinfo(default_timezone)
+    entries = await repo.list_group_entries(group_chat_id)
+    expenses = [e for e in entries if e.kind == "expense" and e.amount is not None]
+
+    total, per_person, paid, net, transfers = compute_group_settlements(members, expenses)
+    names = {m.telegram_user_id: m.display_name for m in members}
+    for e in expenses:
+        names.setdefault(e.paid_by_tg_id, e.paid_by_name)
+
+    balances_out = [
+        {
+            "tg_id": uid,
+            "name": names[uid],
+            "paid": float(amt),
+            "net": float(net.get(uid, Decimal("0"))),
+            "is_you": uid == telegram_user_id,
+        }
+        for uid, amt in sorted(paid.items(), key=lambda kv: kv[1], reverse=True)
+    ]
+
+    transfers_out = [
+        {"from_name": payer, "to_name": receiver, "amount": float(amt)}
+        for payer, receiver, amt in transfers
+    ]
+
+    # Category breakdown for group expenses
+    cat_totals: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
+    cat_counts: dict[str, int] = defaultdict(int)
+    for e in expenses:
+        cat_totals[e.category] += e.amount or Decimal("0")
+        cat_counts[e.category] += 1
+
+    categories_out = []
+    for cat, cat_sum in sorted(cat_totals.items(), key=lambda kv: kv[1], reverse=True):
+        pct = round(float((cat_sum / total) * Decimal("100")), 1) if total > 0 else 0.0
+        categories_out.append(
+            {
+                "category": cat,
+                "total": float(cat_sum),
+                "count": cat_counts[cat],
+                "share_pct": pct,
+            }
+        )
+
+    # Weekly habit leaderboard (Mon -> Sun in default timezone)
+    ws, we, start_utc, end_utc = get_week_bounds_utc(ref_utc, default_timezone)
+    week_habits = [
+        e
+        for e in entries
+        if e.kind == "habit" and start_utc <= e.occurred_at < end_utc
+    ]
+    days_by_user: dict[int, set] = defaultdict(set)
+    count_by_user: dict[int, int] = defaultdict(int)
+    habit_names: dict[int, str] = {}
+    for e in week_habits:
+        habit_names[e.paid_by_tg_id] = e.paid_by_name
+        days_by_user[e.paid_by_tg_id].add(e.occurred_at.astimezone(tz).date())
+        count_by_user[e.paid_by_tg_id] += 1
+
+    ranked = sorted(
+        habit_names.keys(),
+        key=lambda uid: (-len(days_by_user[uid]), -count_by_user[uid], habit_names[uid].lower()),
+    )
+    leaderboard_rows = [
+        {
+            "tg_id": uid,
+            "name": habit_names[uid],
+            "days_active": len(days_by_user[uid]),
+            "log_count": count_by_user[uid],
+            "is_you": uid == telegram_user_id,
+        }
+        for uid in ranked
+    ]
+
+    # Latest 60 group activity entries
+    latest = list(reversed(entries))[:60]
+    entries_out = []
+    for e in latest:
+        ld = e.occurred_at.astimezone(tz)
+        entries_out.append(
+            {
+                "id": e.id,
+                "kind": e.kind,
+                "item": e.item,
+                "category": e.category,
+                "amount": float(e.amount) if e.amount is not None else None,
+                "currency": e.currency,
+                "value": e.value,
+                "unit": e.unit,
+                "paid_by_tg_id": e.paid_by_tg_id,
+                "paid_by_name": e.paid_by_name,
+                "date_local": ld.strftime("%Y-%m-%d"),
+                "date_label": ld.strftime("%d %b"),
+                "time_local": ld.strftime("%H:%M"),
+                "can_delete": e.paid_by_tg_id == telegram_user_id,
+            }
+        )
+
+    return {
+        "group": {
+            "group_chat_id": group_chat_id,
+            "title": _resolve_group_title(group_chat_id, entries),
+            "currency": default_currency,
+            "member_count": len(paid),
+            "expense_count": len(expenses),
+            "entry_count": len(entries),
+        },
+        "split": {
+            "total_spent": float(total),
+            "per_person": float(per_person),
+            "your_net": float(net.get(telegram_user_id, Decimal("0"))),
+            "balances": balances_out,
+            "transfers": transfers_out,
+        },
+        "categories": categories_out,
+        "leaderboard": {
+            "week_label": f"{ws.strftime('%d %b')} – {we.strftime('%d %b')}",
+            "rows": leaderboard_rows,
+        },
         "entries": entries_out,
     }
