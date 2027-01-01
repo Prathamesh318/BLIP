@@ -81,6 +81,170 @@ class LogEntryRow(Base):
     )
 
 
+class EntryTagRow(Base):
+    __tablename__ = "entry_tags"
+    __table_args__ = (
+        UniqueConstraint("entry_id", "tag", name="uq_entry_tag"),
+        Index("ix_entry_tags_user_tag", "user_id", "tag"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    entry_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("log_entries.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    tag: Mapped[str] = mapped_column(String(48), nullable=False)
+
+
+class CategoryBudgetRow(Base):
+    __tablename__ = "category_budgets"
+    __table_args__ = (
+        UniqueConstraint("user_id", "category", name="uq_cat_budget_user_cat"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    limit_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    period: Mapped[str] = mapped_column(String(16), nullable=False, default="month")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+
+class PendingMediaLogRow(Base):
+    __tablename__ = "pending_media_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    item: Mapped[str] = mapped_column(String(64), nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    raw_text: Mapped[str] = mapped_column(Text, nullable=False)
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="INR")
+    value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    unit: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    date_label: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+
+class UserUpiProfileRow(Base):
+    __tablename__ = "user_upi_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    telegram_user_id: Mapped[int] = mapped_column(
+        BigInteger, unique=True, nullable=False, index=True
+    )
+    upi_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+
+class GroupSettlementRow(Base):
+    __tablename__ = "group_settlements"
+    __table_args__ = (
+        Index("ix_group_settlements_chat", "group_chat_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_chat_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    from_tg_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    from_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    to_tg_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    to_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="INR")
+    created_by_tg_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    settled_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+
+class GroupEntrySplitRow(Base):
+    __tablename__ = "group_entry_splits"
+    __table_args__ = (
+        UniqueConstraint("group_entry_id", "member_tg_id", name="uq_group_entry_split"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_entry_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_entries.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    member_tg_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    member_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    share_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+
+
+class GroupTripRow(Base):
+    __tablename__ = "group_trips"
+    __table_args__ = (
+        Index("ix_group_trips_chat", "group_chat_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_chat_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class GroupTripEntryRow(Base):
+    __tablename__ = "group_trip_entries"
+
+    group_entry_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_entries.id", ondelete="CASCADE"), primary_key=True
+    )
+    trip_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_trips.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+
+
+class GroupSummaryDeliveryRow(Base):
+    __tablename__ = "group_summary_deliveries"
+    __table_args__ = (
+        UniqueConstraint("group_chat_id", "week_start", name="uq_group_summary_week"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    group_chat_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    week_start: Mapped[date] = mapped_column(Date, nullable=False)
+    sent_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+
 class SummaryDeliveryRow(Base):
     __tablename__ = "summary_deliveries"
     __table_args__ = (
