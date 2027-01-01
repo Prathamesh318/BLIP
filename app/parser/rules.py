@@ -98,6 +98,22 @@ UNIT_FIRST_DEFAULT_ITEM: dict[str, str] = {
     "ml": "water",
 }
 
+INCOME_KEYWORDS = {
+    "salary", "freelance", "bonus", "refund", "cashback",
+    "stipend", "dividend", "income", "payout", "reimbursement",
+    "interest", "received", "earned",
+}
+
+INCOME_PATTERN = re.compile(
+    r"^(?:earned|received|credited|income)\s+"
+    r"(?P<cur_pre>[₹$€£]|rs\.?|inr|usd|eur|gbp)?\s*"
+    r"(?P<num>\d[\d,]*(?:\.\d+)?)\s*"
+    r"(?P<cur_post>[₹$€£]|rs\.?|inr|usd|eur|gbp)?\s*"
+    r"(?:from|for|via|as)?\s*"
+    r"(?P<item>.*?)\s*$",
+    re.IGNORECASE,
+)
+
 SPENT_PATTERN = re.compile(
     r"^(?:spent|paid|bought|cost)\s+"
     r"(?P<cur_pre>[₹$€£]|rs\.?|inr|usd|eur|gbp)?\s*"
@@ -228,6 +244,28 @@ def _build_habit_entry(
     )
 
 
+def _build_income_entry(
+    raw_item: str,
+    raw_num: str,
+    currency: str | None,
+    confidence: float = 0.94,
+) -> ParsedEntry | None:
+    amount = _parse_decimal(raw_num)
+    if amount is None or amount <= 0:
+        return None
+    clean_item = re.sub(r"\s+", " ", (raw_item or "income").strip().lower())
+    clean_item = re.sub(r"^(?:from|for|via|as)\s+", "", clean_item).strip() or "income"
+    return ParsedEntry(
+        kind="income",
+        item=clean_item[:64],
+        category="income",
+        amount=amount,
+        currency=currency,
+        parser_source="rule",
+        confidence=confidence,
+    )
+
+
 def _build_expense_entry(
     raw_item: str,
     raw_num: str,
@@ -241,6 +279,10 @@ def _build_expense_entry(
     clean_item = re.sub(r"^(?:on|for|at)\s+", "", clean_item).strip()
     if not clean_item:
         return None
+    # Detect natural income nouns like "salary 60000" or "refund 450"
+    tokens = set(clean_item.split())
+    if tokens & INCOME_KEYWORDS:
+        return _build_income_entry(clean_item, raw_num, currency, confidence=0.93)
     category, is_known = infer_expense_category(clean_item)
     conf = confidence if confidence is not None else (0.95 if is_known else 0.78)
     return ParsedEntry(
@@ -259,6 +301,19 @@ def parse_segment_deterministic(segment: str) -> ParsedEntry | None:
     text = segment.strip()
     if not text:
         return None
+
+    # 0. Explicit income phrase ("received 2000 from rohan", "earned 5000 freelance")
+    inc_match = INCOME_PATTERN.match(text)
+    if inc_match:
+        cur = _detect_currency(inc_match.group("cur_pre")) or _detect_currency(
+            inc_match.group("cur_post")
+        )
+        return _build_income_entry(
+            inc_match.group("item") or "income",
+            inc_match.group("num"),
+            cur,
+            confidence=0.95,
+        )
 
     # 1. Explicit "spent/paid/bought <amount> on/for <item>"
     spent_match = SPENT_PATTERN.match(text)
