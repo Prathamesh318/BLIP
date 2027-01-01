@@ -115,3 +115,99 @@ CREATE TABLE IF NOT EXISTS group_entries (
 
 CREATE INDEX IF NOT EXISTS ix_group_entries_chat_occurred
     ON group_entries(group_chat_id, occurred_at);
+
+CREATE TABLE IF NOT EXISTS entry_tags (
+    id SERIAL PRIMARY KEY,
+    entry_id INTEGER NOT NULL REFERENCES log_entries(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    tag VARCHAR(48) NOT NULL,
+    CONSTRAINT uq_entry_tag UNIQUE (entry_id, tag)
+);
+
+CREATE INDEX IF NOT EXISTS ix_entry_tags_user_tag
+    ON entry_tags(user_id, tag);
+
+CREATE TABLE IF NOT EXISTS category_budgets (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    category VARCHAR(32) NOT NULL,
+    limit_amount NUMERIC(12, 2) NOT NULL,
+    period VARCHAR(16) NOT NULL DEFAULT 'month',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_cat_budget_user_cat UNIQUE (user_id, category)
+);
+
+CREATE TABLE IF NOT EXISTS pending_media_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token VARCHAR(32) UNIQUE NOT NULL,
+    kind VARCHAR(16) NOT NULL,
+    item VARCHAR(64) NOT NULL,
+    category VARCHAR(32) NOT NULL,
+    raw_text TEXT NOT NULL,
+    amount NUMERIC(12, 2),
+    currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+    value DOUBLE PRECISION,
+    unit VARCHAR(16),
+    date_label VARCHAR(32),
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_upi_profiles (
+    id SERIAL PRIMARY KEY,
+    telegram_user_id BIGINT UNIQUE NOT NULL,
+    upi_id VARCHAR(128) NOT NULL,
+    display_name VARCHAR(128) NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS group_settlements (
+    id SERIAL PRIMARY KEY,
+    group_chat_id BIGINT NOT NULL,
+    from_tg_id BIGINT NOT NULL,
+    from_name VARCHAR(128) NOT NULL,
+    to_tg_id BIGINT NOT NULL,
+    to_name VARCHAR(128) NOT NULL,
+    amount NUMERIC(12, 2) NOT NULL,
+    currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+    created_by_tg_id BIGINT,
+    settled_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS ix_group_settlements_chat
+    ON group_settlements(group_chat_id);
+
+CREATE TABLE IF NOT EXISTS group_entry_splits (
+    id SERIAL PRIMARY KEY,
+    group_entry_id INTEGER NOT NULL REFERENCES group_entries(id) ON DELETE CASCADE,
+    member_tg_id BIGINT NOT NULL,
+    member_name VARCHAR(128) NOT NULL,
+    share_amount NUMERIC(12, 2) NOT NULL,
+    CONSTRAINT uq_group_entry_split UNIQUE (group_entry_id, member_tg_id)
+);
+
+CREATE TABLE IF NOT EXISTS group_trips (
+    id SERIAL PRIMARY KEY,
+    group_chat_id BIGINT NOT NULL,
+    name VARCHAR(80) NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ended_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS ix_group_trips_chat
+    ON group_trips(group_chat_id);
+
+CREATE TABLE IF NOT EXISTS group_trip_entries (
+    group_entry_id INTEGER PRIMARY KEY REFERENCES group_entries(id) ON DELETE CASCADE,
+    trip_id INTEGER NOT NULL REFERENCES group_trips(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS group_summary_deliveries (
+    id SERIAL PRIMARY KEY,
+    group_chat_id BIGINT NOT NULL,
+    week_start DATE NOT NULL,
+    sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_group_summary_week UNIQUE (group_chat_id, week_start)
+);
