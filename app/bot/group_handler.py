@@ -25,6 +25,7 @@ How to log in a group:
 • Or mention me: @bot dinner 1200
 
 Group commands:
+/dashboard — open the visual Group Dashboard
 /join — add yourself to the split & leaderboard
 /today — today's group activity
 /split — see balances & minimum transfers to settle up
@@ -182,12 +183,14 @@ class GroupBotHandler:
         default_timezone: str = "Asia/Kolkata",
         default_currency: str = "INR",
         bot_username: str = "",
+        miniapp_url: str = "",
     ) -> None:
         self.repo = repo
         self.parser = parser
         self.default_timezone = default_timezone
         self.default_currency = default_currency
         self.bot_username = bot_username.lstrip("@").strip().lower()
+        self.miniapp_url = miniapp_url.strip()
 
     def _display_name(self, from_user: dict[str, Any]) -> str:
         first = (from_user.get("first_name") or "").strip()
@@ -347,6 +350,33 @@ class GroupBotHandler:
     ) -> Any:
         if cmd in {"/start", "/help", "/group"}:
             return reply_cls(chat_id=group_chat_id, text=GROUP_HELP_TEXT)
+
+        if cmd in {"/dashboard", "/app"}:
+            if not self.miniapp_url:
+                return reply_cls(
+                    chat_id=group_chat_id,
+                    text="Visual dashboard isn't enabled on this local URL yet (requires an HTTPS URL).",
+                )
+            if self.bot_username:
+                deep_link = f"https://t.me/{self.bot_username}?startapp=grp_{group_chat_id}"
+                return reply_cls(
+                    chat_id=group_chat_id,
+                    text="Open the visual Group Dashboard for splits, category charts, leaderboard, and activity logs:",
+                    reply_markup={
+                        "inline_keyboard": [
+                            [
+                                {
+                                    "text": "👥 Open Group Dashboard",
+                                    "url": deep_link,
+                                }
+                            ]
+                        ]
+                    },
+                )
+            return reply_cls(
+                chat_id=group_chat_id,
+                text="Open your private chat with Blip, tap Dashboard, and switch to the Groups tab.",
+            )
 
         if cmd == "/join":
             members = await self.repo.list_group_members(group_chat_id)
