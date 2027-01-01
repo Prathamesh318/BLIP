@@ -165,6 +165,92 @@ class TelegramBotClient:
 
         await asyncio.to_thread(_blocking_multipart)
 
+    async def send_photo(
+        self,
+        chat_id: int,
+        content: bytes,
+        filename: str = "qr.png",
+        caption: str | None = None,
+        mime_type: str = "image/png",
+        reply_markup: dict[str, Any] | None = None,
+    ) -> None:
+        if not self.is_configured:
+            raise RuntimeError("TELEGRAM_BOT_TOKEN is not configured")
+        url = f"{self.base_url}/sendPhoto"
+        data: dict[str, str] = {"chat_id": str(chat_id)}
+        if caption:
+            data["caption"] = caption
+        if reply_markup is not None:
+            data["reply_markup"] = json.dumps(reply_markup)
+
+        try:
+            import httpx  # type: ignore
+
+            files = {"photo": (filename, content, mime_type)}
+            async with httpx.AsyncClient(timeout=self.timeout_seconds + 5.0) as client:
+                resp = await client.post(url, data=data, files=files)
+                resp.raise_for_status()
+                return
+        except ImportError:
+            pass
+
+        def _blocking_photo() -> None:
+            boundary = "----BlipPhotoBoundary7MA4YWxkTrZu0gW"
+            parts: list[bytes] = []
+            for key, val in data.items():
+                parts.append(
+                    (
+                        f"--{boundary}\r\n"
+                        f'Content-Disposition: form-data; name="{key}"\r\n\r\n'
+                        f"{val}\r\n"
+                    ).encode("utf-8")
+                )
+            parts.append(
+                (
+                    f"--{boundary}\r\n"
+                    f'Content-Disposition: form-data; name="photo"; filename="{filename}"\r\n'
+                    f"Content-Type: {mime_type}\r\n\r\n"
+                ).encode("utf-8")
+                + content
+                + f"\r\n--{boundary}--\r\n".encode("utf-8")
+            )
+            body = b"".join(parts)
+            req = urllib.request.Request(
+                url,
+                data=body,
+                headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=self.timeout_seconds + 5.0):
+                return
+
+        await asyncio.to_thread(_blocking_photo)
+
+    async def get_file_bytes(self, file_id: str) -> tuple[bytes, str]:
+        """Download a Telegram file by file_id and return (bytes, file_path)."""
+        meta = await self._post("getFile", {"file_id": file_id})
+        result = meta.get("result") or {}
+        file_path = str(result.get("file_path") or "")
+        if not file_path:
+            raise RuntimeError("Telegram getFile returned no file_path")
+        dl_url = f"https://api.telegram.org/file/bot{self.token}/{file_path}"
+
+        try:
+            import httpx  # type: ignore
+
+            async with httpx.AsyncClient(timeout=self.timeout_seconds + 5.0) as client:
+                resp = await client.get(dl_url)
+                resp.raise_for_status()
+                return resp.content, file_path
+        except ImportError:
+            pass
+
+        def _blocking_dl() -> bytes:
+            with urllib.request.urlopen(dl_url, timeout=self.timeout_seconds + 5.0) as resp:
+                return resp.read()
+
+        return await asyncio.to_thread(_blocking_dl), file_path
+
     async def get_updates(
         self, offset: int | None = None, timeout: int = 25
     ) -> list[dict[str, Any]]:
