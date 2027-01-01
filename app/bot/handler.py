@@ -113,6 +113,7 @@ class TrackerBotHandler:
             default_timezone=default_timezone,
             default_currency=default_currency,
             bot_username=bot_username,
+            miniapp_url=self.miniapp_url,
         )
 
     def set_bot_username(self, username: str) -> None:
