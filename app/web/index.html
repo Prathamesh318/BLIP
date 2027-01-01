@@ -276,10 +276,10 @@
     <!-- Telegram Mini App Snapshots -->
     <section class="section wrap" id="miniapp">
       <div class="section-intro">
-        <span class="kicker">New · Personal Mini App</span>
+        <span class="kicker">New · Personal &amp; Group Mini App</span>
         <h2>Your visual dashboard, right inside Telegram.</h2>
-        <p>Tap <strong>Dashboard</strong> next to the chat box to open your private spending chart, 30-day habit
-          heatmap, editable log table, and goals—no separate login needed.</p>
+        <p>Tap <strong>Dashboard</strong> next to the chat box to browse past months, track income &amp; category
+          budgets, view your 30-day habit heatmap, export CSV, and manage shared group splits—no password needed.</p>
       </div>
 
       <div class="shots-stage">
@@ -499,7 +499,7 @@
                 <div class="gb-row"><span>Meera paid</span><strong>₹0</strong><em class="neg">-₹600</em></div>
               </div>
               <div class="group-settle">
-                <span class="gs-label">Settle up</span>
+                <span class="gs-label">Settle up · UPI QR</span>
                 <strong>Meera → Asha: ₹600</strong>
               </div>
             </div>
@@ -522,23 +522,25 @@
         </div>
 
         <div class="spotlight-copy">
-          <span class="kicker">New · Group Mode</span>
-          <h2>Split trip bills and chase streaks together.</h2>
+          <span class="kicker">New · Group Mode v2</span>
+          <h2>Split trip bills, pay via UPI QR, and chase streaks.</h2>
           <p>
             Add Blip to any Telegram group with roommates, friends, or travel buddies. Log shared
-            expenses with <strong>/log</strong> or by mentioning Blip—no spreadsheets or manual math.
+            expenses with <strong>/log</strong> or by mentioning Blip—even split only among the
+            people who joined that meal.
           </p>
           <ul class="check-list">
-            <li>Minimum-transfer settlements via <strong>/split</strong> so everyone settles in fewer payments</li>
-            <li>Weekly habit leaderboards via <strong>/leaderboard</strong> for friendly accountability</li>
-            <li>Ignores normal group chat and keeps your personal DM logs completely separate</li>
-            <li>Owner-only <strong>↩ Undo</strong> and <strong>/resetgroup</strong> when a new trip starts</li>
+            <li>Save <strong>/upi name@bank</strong> to get GPay / PhonePe pay links, QR codes &amp; <strong>✅ Paid</strong> buttons</li>
+            <li>Selective splits with <strong>/log dinner 1200 @asha @rohan</strong> &amp; minimum-transfer math</li>
+            <li>Weekly group Sunday wrap-up, <strong>/leaderboard</strong>, and downloadable <strong>/exportgroup</strong> CSV</li>
+            <li>Archive finished trips with <strong>/newtrip</strong> &amp; browse history via <strong>/trips</strong></li>
           </ul>
           <div class="group-pill-row">
-            <span>/join</span>
-            <span>/log dinner 1200</span>
+            <span>/upi</span>
             <span>/split</span>
             <span>/leaderboard</span>
+            <span>/newtrip</span>
+            <span>/exportgroup</span>
           </div>
         </div>
       </div>
@@ -556,10 +558,11 @@
             what you meant and files it cleanly under the right category.
           </p>
           <ul class="check-list">
+            <li>Send <strong>voice notes</strong>, forward <strong>GPay / receipt screenshots</strong>, or use <strong>#tags</strong></li>
+            <li>Logs <strong>income</strong> (<em>“salary 60000”</em>) and rolls <strong>multi-currency</strong> spends into your home currency</li>
             <li>Understands dates like <strong>“yesterday”</strong>, <strong>“last night”</strong>, or
               <strong>“monday”</strong></li>
-            <li>One-tap <strong>↩ Undo</strong> button under every logged message</li>
-            <li>Gentle alerts when you cross <strong>80%</strong> or <strong>100%</strong> of your weekly goal</li>
+            <li>Gentle alerts when you cross <strong>80%</strong> or <strong>100%</strong> of weekly or category budgets</li>
           </ul>
         </div>
 
@@ -673,10 +676,38 @@
           </div>
         </div>
         <div class="perk">
+          <span class="perk-icon">🎤</span>
+          <div>
+            <strong>Voice &amp; receipt snap</strong>
+            <p>Speak a note or forward a GPay screenshot to log fast.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">💰</span>
+          <div>
+            <strong>Income &amp; savings</strong>
+            <p>Log salary or refunds to see net saved &amp; savings rate.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">🧩</span>
+          <div>
+            <strong>Tags &amp; category caps</strong>
+            <p>Organize with #goa and cap categories like food.</p>
+          </div>
+        </div>
+        <div class="perk">
+          <span class="perk-icon">🎨</span>
+          <div>
+            <strong>Blip Wrapped card</strong>
+            <p>Download a shareable monthly card with coach tips.</p>
+          </div>
+        </div>
+        <div class="perk">
           <span class="perk-icon">🔒</span>
           <div>
             <strong>Private &amp; global</strong>
-            <p>Any currency, any timezone—isolated to your account.</p>
+            <p>Multi-currency auto-convert &amp; any timezone.</p>
           </div>
         </div>
       </div>
@@ -759,14 +790,20 @@
           word</button>
         <button type="button" class="s-pill" data-copy="/export"><strong>/export</strong> Download CSV</button>
         <button type="button" class="s-pill" data-copy="/budget 5000"><strong>/budget 5000</strong> Weekly goal</button>
+        <button type="button" class="s-pill" data-copy="/budget food 4000"><strong>/budget food 4000</strong> Category cap</button>
+        <button type="button" class="s-pill" data-copy="/quick"><strong>/quick</strong> Top 3 one-tap logs</button>
+        <button type="button" class="s-pill" data-copy="/wrapped"><strong>/wrapped</strong> Shareable card</button>
         <button type="button" class="s-pill" data-copy="/currency USD"><strong>/currency USD</strong> Currency</button>
         <button type="button" class="s-pill" data-copy="/tz Asia/Kolkata"><strong>/tz Asia/Kolkata</strong> Local
           time</button>
         <button type="button" class="s-pill" data-copy="/undo"><strong>/undo</strong> Remove last note</button>
         <button type="button" class="s-pill" data-copy="/nudge 21"><strong>/nudge 21</strong> Evening reminder</button>
         <button type="button" class="s-pill" data-copy="/join"><strong>/join</strong> Join group split</button>
-        <button type="button" class="s-pill" data-copy="/split"><strong>/split</strong> Settle group bills</button>
+        <button type="button" class="s-pill" data-copy="/upi name@okicici"><strong>/upi</strong> Save UPI ID</button>
+        <button type="button" class="s-pill" data-copy="/split"><strong>/split</strong> Pay QR &amp; settle</button>
         <button type="button" class="s-pill" data-copy="/leaderboard"><strong>/leaderboard</strong> Group streaks</button>
+        <button type="button" class="s-pill" data-copy="/newtrip Goa"><strong>/newtrip</strong> Archive trip</button>
+        <button type="button" class="s-pill" data-copy="/exportgroup"><strong>/exportgroup</strong> Group CSV</button>
         <button type="button" class="s-pill" data-copy="/digest off"><strong>/digest off</strong> Pause Sundays</button>
         <button type="button" class="s-pill" data-copy="/deletedata"><strong>/deletedata</strong> Erase all logs</button>
       </div>
@@ -844,10 +881,16 @@
           </details>
           <details class="faq-card">
             <summary>Can I use Blip inside a Telegram group chat?</summary>
-            <p>Yes! Add Blip to your group and use <strong>/join</strong>, <strong>/log dinner 1200</strong> (or mention
-              Blip), <strong>/split</strong> for minimum-transfer settlements, and <strong>/leaderboard</strong> for
-              weekly habit rankings. Blip ignores unrelated chatter and keeps group logs completely separate from your
-              private DM data.</p>
+            <p>Yes! Add Blip to your group and use <strong>/join</strong>, <strong>/upi name@bank</strong>,
+              <strong>/log dinner 1200 @asha @rohan</strong> for selective splits, <strong>/split</strong> for GPay /
+              PhonePe QR codes and Mark Paid buttons, <strong>/leaderboard</strong> for weekly habit rankings, and
+              <strong>/newtrip</strong> to archive finished trips. Blip ignores unrelated chatter and keeps group logs
+              completely separate from your private DM data.</p>
+          </details>
+          <details class="faq-card">
+            <summary>Can I send voice notes or payment screenshots?</summary>
+            <p>Yes—when AI media support is enabled, you can speak a note directly in Telegram or forward a GPay /
+              receipt screenshot. Blip reads the details and asks you to confirm with one tap before saving.</p>
           </details>
           <details class="faq-card">
             <summary>How is my data stored and kept private?</summary>
