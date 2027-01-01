@@ -4,9 +4,11 @@ import re
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 
+from app.currency.converter import convert_amount
 from app.db.repository_protocol import TrackerRepository
 from app.domain.models import LogEntry, UserProfile
 from app.parser.categories import EXPENSE_CATEGORY_KEYWORDS, HABIT_SPECS
+from app.parser.tags import extract_tags
 from app.summary.service import (
     format_currency,
     format_number,
@@ -72,10 +74,12 @@ def is_probable_query(text: str) -> bool:
     if _QUERY_START_RE.search(s):
         return True
     if s.endswith("?") and re.search(
-        r"\b(?:spend|spent|cost|expense|gym|walk|run|read|sleep|habit|total|month|week|today)\b",
+        r"\b(?:spend|spent|cost|expense|income|earned|saved|savings|gym|walk|run|read|sleep|habit|total|month|week|today)\b",
         s,
         re.IGNORECASE,
     ):
+        return True
+    if "#" in s and re.search(r"\b(?:spend|spent|total|expenses?|list|show|how\s+much)\b", s, re.IGNORECASE):
         return True
     if re.search(r"\b(?:this|last)\s+(?:week|month)\s+vs\b", s, re.IGNORECASE):
         return True
@@ -207,6 +211,28 @@ async def answer_natural_query(
     tz = safe_zoneinfo(user.timezone)
     aliases = {a.alias_key: a.category for a in await repo.list_user_aliases(user.id)}
 
+    # 0. Hashtag query ("how much did I spend on #goa?")
+    _, query_tags = extract_tags(text)
+    if query_tags:
+        tag = query_tags[0]
+        tagged_ids = set(await repo.list_entry_ids_by_tag(user.id, tag))
+        if not tagged_ids:
+            return f"No entries tagged #{tag} yet."
+        all_entries = await repo.list_all_entries_for_user(user.id)
+        matched = [e for e in all_entries if e.id in tagged_ids]
+        expenses = [e for e in matched if e.kind == "expense" and e.amount is not None]
+        total = sum(
+            (convert_amount(e.amount, e.currency, user.currency) for e in expenses if e.amount is not None),
+            Decimal("0"),
+        )
+        lines = [
+            f"Tag #{tag}: {format_currency(total, user.currency)} across {len(expenses)} expense(s) ({len(matched)} total logs)."
+        ]
+        for e in list(reversed(expenses))[:5]:
+            d_str = e.occurred_at.astimezone(tz).strftime("%d %b")
+            lines.append(f"• {d_str} · {e.item} {format_currency(e.amount or Decimal('0'), e.currency)}")
+        return "\n".join(lines)
+
     # 1. "last N expenses/habits/logs"
     last_m = _LAST_N_RE.search(low)
     if last_m or re.search(r"^(?:recent|latest)\s+(?:expenses?|habits?|logs?)\b", low):
@@ -317,7 +343,28 @@ async def answer_natural_query(
             f"{period_label}{vol_str} — {len(matched)} session(s)."
         )
 
-    # 5. Spending total / category / item query
+    # 5. Income / savings query
+    if re.search(r"\b(?:income|earned|salary|saved|savings)\b", low):
+        inc = sum(
+            (convert_amount(e.amount, e.currency, user.currency) for e in entries if e.kind == "income" and e.amount is not None),
+            Decimal("0"),
+        )
+        spent = sum(
+            (convert_amount(e.amount, e.currency, user.currency) for e in entries if e.kind == "expense" and e.amount is not None),
+            Decimal("0"),
+        )
+        if inc == 0:
+            return f"No income logged for {period_label}. Try 'salary 60000' or 'refund 450'."
+        net = inc - spent
+        rate = round(float((net / inc) * Decimal("100")))
+        return (
+            f"Cash flow ({period_label}):\n"
+            f"• Income: {format_currency(inc, user.currency)}\n"
+            f"• Spent: {format_currency(spent, user.currency)}\n"
+            f"• Net saved: {format_currency(net, user.currency)} ({rate}%)"
+        )
+
+    # 6. Spending total / category / item query
     if re.search(r"\b(?:spend|spent|spending|cost|total|much)\b", low):
         expenses = [e for e in entries if e.kind == "expense" and e.amount is not None]
         scope_label = ""
@@ -330,7 +377,10 @@ async def answer_natural_query(
             expenses = [e for e in expenses if e.category == cat_filter]
             scope_label = f" on {cat_filter}"
 
-        total = sum((e.amount for e in expenses if e.amount is not None), Decimal("0"))
+        total = sum(
+            (convert_amount(e.amount, e.currency, user.currency) for e in expenses if e.amount is not None),
+            Decimal("0"),
+        )
         if not expenses:
             return f"₹0 spent{scope_label} {period_label}." if user.currency == "INR" else (
                 f"{format_currency(Decimal('0'), user.currency)} spent{scope_label} {period_label}."
