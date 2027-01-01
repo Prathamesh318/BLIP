@@ -309,7 +309,16 @@ class TestGroupSupport(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["split"]["per_person"], 800.0)
         self.assertEqual(
             payload["split"]["transfers"],
-            [{"from_name": "Rohan", "to_name": "Asha", "amount": 400.0}],
+            [
+                {
+                    "from_tg_id": 102,
+                    "from_name": "Rohan",
+                    "to_tg_id": 101,
+                    "to_name": "Asha",
+                    "amount": 400.0,
+                    "to_upi": None,
+                }
+            ],
         )
         self.assertEqual(len(payload["categories"]), 2)
         self.assertEqual(payload["leaderboard"]["rows"][0]["name"], "Asha")
