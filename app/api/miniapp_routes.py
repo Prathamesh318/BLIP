@@ -9,9 +9,13 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from app.domain.models import LogEntry, UserProfile
-from app.miniapp.auth import verify_telegram_init_data
-from app.miniapp.service import build_miniapp_dashboard
+from app.domain.models import GroupEntry, LogEntry, UserProfile
+from app.miniapp.auth import VerifiedWebAppUser, verify_telegram_init_data
+from app.miniapp.service import (
+    build_group_miniapp_dashboard,
+    build_miniapp_dashboard,
+    list_user_groups_payload,
+)
 from app.parser.dates import extract_relative_date
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -35,9 +39,9 @@ class GoalCreateRequest(BaseModel):
     unit: str | None = Field(default=None, max_length=16)
 
 
-async def _authenticate_miniapp_user(
+async def _verify_init_data(
     request: Request, init_data: str | None
-) -> UserProfile:
+) -> VerifiedWebAppUser:
     settings = request.app.state.settings
     if not settings.telegram_bot_token:
         raise HTTPException(
@@ -52,7 +56,14 @@ async def _authenticate_miniapp_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Open this dashboard from Telegram to authenticate.",
         )
+    return verified
 
+
+async def _authenticate_miniapp_user(
+    request: Request, init_data: str | None
+) -> UserProfile:
+    settings = request.app.state.settings
+    verified = await _verify_init_data(request, init_data)
     repo = request.app.state.repo
     user = await repo.upsert_user(
         telegram_user_id=verified.telegram_user_id,
@@ -214,5 +225,123 @@ def create_miniapp_router() -> APIRouter:
                 status_code=status.HTTP_404_NOT_FOUND, detail="Goal not found"
             )
         return {"ok": True}
+
+    @router.get("/api/v1/miniapp/groups")
+    async def miniapp_list_groups(
+        request: Request,
+        x_telegram_init_data: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        verified = await _verify_init_data(request, x_telegram_init_data)
+        settings = request.app.state.settings
+        groups = await list_user_groups_payload(
+            request.app.state.repo,
+            verified.telegram_user_id,
+            default_currency=settings.default_currency,
+        )
+        return {"groups": groups}
+
+    @router.get("/api/v1/miniapp/groups/{group_chat_id}")
+    async def miniapp_group_detail(
+        request: Request,
+        group_chat_id: int,
+        x_telegram_init_data: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        verified = await _verify_init_data(request, x_telegram_init_data)
+        settings = request.app.state.settings
+        payload = await build_group_miniapp_dashboard(
+            request.app.state.repo,
+            group_chat_id,
+            verified.telegram_user_id,
+            default_timezone=settings.default_timezone,
+            default_currency=settings.default_currency,
+        )
+        if payload is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Join this group in Telegram with /join first.",
+            )
+        return payload
+
+    @router.post("/api/v1/miniapp/groups/{group_chat_id}/entries")
+    async def miniapp_group_add_entry(
+        request: Request,
+        group_chat_id: int,
+        body: QuickAddRequest,
+        x_telegram_init_data: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        verified = await _verify_init_data(request, x_telegram_init_data)
+        settings = request.app.state.settings
+        repo = request.app.state.repo
+        parser = request.app.state.parser
+
+        members = await repo.list_group_members(group_chat_id)
+        member = next((m for m in members if m.telegram_user_id == verified.telegram_user_id), None)
+        if member is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Join this group in Telegram with /join first.",
+            )
+
+        existing = await repo.list_group_entries(group_chat_id)
+        group_title = next(
+            (e.group_title for e in reversed(existing) if e.group_title),
+            None,
+        )
+        sender_name = (
+            (verified.first_name or "").strip()
+            or (verified.username or "").strip()
+            or member.display_name
+        )
+
+        now_utc = datetime.now(timezone.utc)
+        date_info = extract_relative_date(body.text, now_utc, settings.default_timezone)
+        parsed = await parser.parse(
+            date_info.cleaned_text, default_currency=settings.default_currency
+        )
+        if not parsed.entries:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Try a note like 'dinner 1200' or 'gym 45m'.",
+            )
+
+        to_create = [
+            GroupEntry(
+                group_chat_id=group_chat_id,
+                group_title=group_title,
+                paid_by_tg_id=verified.telegram_user_id,
+                paid_by_name=sender_name,
+                kind=p.kind,
+                raw_text=body.text,
+                item=p.item,
+                category=p.category,
+                amount=p.amount,
+                currency=p.currency or settings.default_currency,
+                value=p.value,
+                unit=p.unit,
+                occurred_at=date_info.occurred_at,
+                created_at=now_utc,
+            )
+            for p in parsed.entries
+        ]
+        created = await repo.create_group_entries(to_create)
+        return {"created": len(created)}
+
+    @router.delete("/api/v1/miniapp/groups/{group_chat_id}/entries/{entry_id}")
+    async def miniapp_group_delete_entry(
+        request: Request,
+        group_chat_id: int,
+        entry_id: int,
+        x_telegram_init_data: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        verified = await _verify_init_data(request, x_telegram_init_data)
+        deleted = await request.app.state.repo.delete_group_entry_by_id(
+            group_chat_id, entry_id, actor_tg_id=verified.telegram_user_id
+        )
+        if deleted is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Entry not found or only the person who logged it can remove it.",
+            )
+        return {"ok": True, "id": deleted.id}
 
     return router
