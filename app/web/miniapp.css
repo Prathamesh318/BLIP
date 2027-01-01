@@ -651,3 +651,19 @@ select {
   cursor: pointer;
 }
 .grp-filter-chip.active { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+
+/* v2 Mini App additions */
+.range-nav { display: flex; align-items: center; gap: 5px; }
+.nav-arrow { border: 0; background: rgba(19, 22, 43, 0.06); color: var(--ink); width: 20px; height: 20px; border-radius: 6px; font-weight: 700; cursor: pointer; padding: 0; line-height: 1; }
+.nav-arrow[hidden] { display: none; }
+.income-strip { margin-top: 8px; padding: 7px 10px; border-radius: 10px; background: var(--mint-soft); color: var(--mint); font-size: 0.78rem; font-weight: 700; }
+.income-strip[hidden], .coach-tip[hidden], .tags-row[hidden] { display: none; }
+.coach-tip { margin-top: 8px; padding: 8px 11px; border-radius: 10px; background: rgba(91, 95, 239, 0.08); color: var(--ink); font-size: 0.78rem; font-weight: 500; }
+.btn-xs { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
+.tags-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tag-chip { border: 0; background: rgba(91, 95, 239, 0.1); color: var(--accent); font-size: 0.72rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; cursor: pointer; }
+.log-val.income { color: var(--mint); }
+.grp-settle-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.grp-mini-btns { display: flex; gap: 5px; }
+.grp-mini-btn { border: 0; background: var(--surface); color: var(--ink); font-size: 0.72rem; font-weight: 700; padding: 4px 9px; border-radius: 8px; text-decoration: none; cursor: pointer; }
+.grp-mini-btn.pay { background: var(--accent); color: #fff; }
