@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blip Wrapped</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Outfit:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:20px; background:#0f1328; font-family:"Inter",sans-serif; color:#fff; }
+    canvas { width:100%; max-width:360px; border-radius:26px; box-shadow:0 28px 70px rgba(0,0,0,.45); }
+    .actions { display:flex; gap:10px; }
+    button { border:0; border-radius:12px; padding:12px 20px; font-family:inherit; font-weight:700; font-size:.9rem; cursor:pointer; }
+    .dl { background:#5b5fef; color:#fff; }
+    .sh { background:rgba(255,255,255,.14); color:#fff; }
+  </style>
+</head>
+<body>
+  <canvas id="card" width="1080" height="1440"></canvas>
+  <div class="actions">
+    <button type="button" class="dl" id="dl-btn">Download PNG</button>
+    <button type="button" class="sh" id="sh-btn">Share</button>
+  </div>
+  <script>
+    const p = new URLSearchParams(window.location.search);
+    const name = p.get("name") || "Your";
+    const month = p.get("month") || "This Month";
+    const spent = p.get("spent") || "₹0";
+    const logs = p.get("logs") || "0";
+    const topCat = p.get("top_cat") || "—";
+    const topHabit = p.get("top_habit") || "—";
+    const tip = p.get("tip") || "Keep showing up one text at a time!";
+
+    const canvas = document.getElementById("card");
+    const ctx = canvas.getContext("2d");
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function draw() {
+      const grad = ctx.createLinearGradient(0, 0, 1080, 1440);
+      grad.addColorStop(0, "#151936");
+      grad.addColorStop(0.55, "#2b2f77");
+      grad.addColorStop(1, "#ff7a59");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1080, 1440);
+
+      // Soft ambient glows
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      ctx.beginPath(); ctx.arc(920, 220, 260, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(22,184,122,0.14)";
+      ctx.beginPath(); ctx.arc(160, 1240, 280, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.font = "700 34px Inter, sans-serif";
+      ctx.fillText("BLIP WRAPPED", 86, 126);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 84px Outfit, sans-serif";
+      ctx.fillText(name, 86, 232);
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "700 44px Outfit, sans-serif";
+      ctx.fillText(month, 86, 294);
+
+      // Main Spend Card
+      roundRect(86, 360, 908, 300, 40);
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.font = "600 30px Inter, sans-serif";
+      ctx.fillText("TOTAL SPENDING", 136, 434);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 120px Outfit, sans-serif";
+      ctx.fillText(spent, 136, 566);
+      ctx.fillStyle = "rgba(255,255,255,0.78)";
+      ctx.font = "600 30px Inter, sans-serif";
+      ctx.fillText(`${logs} expenses logged`, 136, 622);
+
+      // Two Stat Cards
+      roundRect(86, 700, 438, 250, 36);
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.72)";
+      ctx.font = "600 26px Inter, sans-serif";
+      ctx.fillText("TOP CATEGORY", 126, 768);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 44px Outfit, sans-serif";
+      ctx.fillText(topCat, 126, 858);
+
+      roundRect(556, 700, 438, 250, 36);
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.72)";
+      ctx.font = "600 26px Inter, sans-serif";
+      ctx.fillText("TOP HABIT", 596, 768);
+      ctx.fillStyle = "#7cf2c1";
+      ctx.font = "800 44px Outfit, sans-serif";
+      ctx.fillText(topHabit, 596, 858);
+
+      // Coach note
+      roundRect(86, 995, 908, 230, 36);
+      ctx.fillStyle = "rgba(19,22,43,0.42)";
+      ctx.fill();
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "700 26px Inter, sans-serif";
+      ctx.fillText("COACH NOTE", 136, 1060);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "600 36px Inter, sans-serif";
+      const words = tip.split(" ");
+      let line = "", y = 1126;
+      for (const w of words) {
+        const test = line ? `${line} ${w}` : w;
+        if (ctx.measureText(test).width > 800) {
+          ctx.fillText(line, 136, y);
+          line = w;
+          y += 48;
+        } else {
+          line = test;
+        }
+      }
+      if (line) ctx.fillText(line, 136, y);
+
+      ctx.fillStyle = "rgba(255,255,255,0.7)";
+      ctx.font = "600 28px Inter, sans-serif";
+      ctx.fillText("Tracked calmly on Telegram · Blip", 86, 1360);
+    }
+
+    draw();
+
+    document.getElementById("dl-btn").addEventListener("click", () => {
+      const a = document.createElement("a");
+      a.download = `blip-wrapped-${month.toLowerCase().replace(/\s+/g, "-")}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    });
+
+    document.getElementById("sh-btn").addEventListener("click", async () => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        const file = new File([blob], "blip-wrapped.png", { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "My Blip Wrapped" }).catch(() => {});
+        } else {
+          const a = document.createElement("a");
+          a.download = "blip-wrapped.png";
+          a.href = URL.createObjectURL(blob);
+          a.click();
+        }
+      }, "image/png");
+    });
+  </script>
+</body>
+</html>
