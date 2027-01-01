@@ -200,7 +200,7 @@ class TestUsabilityFeatures(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(exp.document_filename.endswith(".csv"))
 
         csv_text = exp.document_bytes.decode("utf-8-sig")
-        self.assertIn("id,date_local,time_local,kind,item,category,amount,currency,value,unit,raw_text", csv_text)
+        self.assertIn("id,date_local,time_local,kind,item,category,amount,currency,value,unit,tags,raw_text", csv_text)
         self.assertIn("2026-12-30", csv_text)
         self.assertIn("dinner,food,420,INR", csv_text)
         self.assertIn("2026-12-31", csv_text)
