@@ -5,13 +5,15 @@ from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from app.bot.group_handler import compute_group_settlements
+from app.bot.group_handler import compute_group_settlements, compute_group_transfer_details
+from app.currency.converter import convert_amount
 from app.db.repository_protocol import TrackerRepository
 from app.domain.models import UserProfile
 from app.scheduler.recurring_job import format_recurring_rule
 from app.summary.service import (
     build_monthly_summary,
     build_weekly_summary,
+    get_month_bounds_utc,
     get_week_bounds_utc,
     safe_zoneinfo,
 )
@@ -22,6 +24,7 @@ async def build_miniapp_dashboard(
     user: UserProfile,
     range_name: str = "month",
     now_utc: datetime | None = None,
+    month_override: str | None = None,
 ) -> dict[str, Any]:
     """Build the complete JSON payload for the private Telegram Mini App dashboard."""
     if user.id is None:
@@ -31,17 +34,31 @@ async def build_miniapp_dashboard(
     tz = safe_zoneinfo(user.timezone)
     local_today = ref_utc.astimezone(tz).date()
 
+    # Optional past-month selector: YYYY-MM
+    month_ref_utc = ref_utc
+    if range_name == "month" and month_override:
+        try:
+            y_str, m_str = month_override.split("-", 1)
+            oy, om = int(y_str), int(m_str)
+            if 2000 <= oy <= 2100 and 1 <= om <= 12:
+                month_ref_utc = datetime(oy, om, 15, 12, 0, tzinfo=tz).astimezone(timezone.utc)
+        except ValueError:
+            pass
+
     # Summary for selected range (week or month)
     if range_name == "week":
         wk = await build_weekly_summary(repo, user, reference_utc=ref_utc)
         summary_block: dict[str, Any] = {
             "range": "week",
             "label": f"{wk.week_start.strftime('%d %b')} – {wk.week_end.strftime('%d %b')}",
+            "month_key": f"{local_today.year:04d}-{local_today.month:02d}",
             "total_spent": float(wk.total_spent),
+            "total_income": float(wk.total_income),
             "prev_spent": float(wk.prev_week_spent),
             "weekly_budget": float(wk.weekly_budget) if wk.weekly_budget is not None else None,
             "expense_count": wk.expense_count,
             "spending_days": wk.spending_days,
+            "coach_tip": wk.coach_tip,
             "top_expense": (
                 {
                     "item": wk.top_expense.item,
@@ -62,15 +79,18 @@ async def build_miniapp_dashboard(
             ],
         }
     else:
-        mo = await build_monthly_summary(repo, user, reference_utc=ref_utc)
+        mo = await build_monthly_summary(repo, user, reference_utc=month_ref_utc)
         summary_block = {
             "range": "month",
             "label": datetime(mo.year, mo.month, 1).strftime("%B %Y"),
+            "month_key": f"{mo.year:04d}-{mo.month:02d}",
             "total_spent": float(mo.total_spent),
+            "total_income": float(mo.total_income),
             "prev_spent": float(mo.prev_month_spent),
             "weekly_budget": float(user.weekly_budget) if user.weekly_budget is not None else None,
             "expense_count": mo.expense_count,
             "spending_days": mo.spending_days,
+            "coach_tip": mo.coach_tip,
             "top_expense": (
                 {
                     "item": mo.top_expense.item,
@@ -165,9 +185,12 @@ async def build_miniapp_dashboard(
         for r in await repo.list_recurring_rules(user_id=user.id, active_only=True)
     ]
 
-    # Editable recent log entries (latest 60)
+    # Editable recent log entries (latest 60) + tags
     all_entries = await repo.list_all_entries_for_user(user.id)
     latest = list(reversed(all_entries))[:60]
+    tags_by_entry = await repo.list_tags_for_entries(
+        [e.id for e in latest if e.id is not None]
+    )
     entries_out = []
     for e in latest:
         ld = e.occurred_at.astimezone(tz)
@@ -181,11 +204,45 @@ async def build_miniapp_dashboard(
                 "currency": e.currency,
                 "value": e.value,
                 "unit": e.unit,
+                "tags": tags_by_entry.get(e.id or -1, []),
                 "date_local": ld.strftime("%Y-%m-%d"),
                 "date_label": ld.strftime("%d %b"),
                 "time_local": ld.strftime("%H:%M"),
             }
         )
+
+    # Category budgets with current period utilization
+    cat_budgets_out = []
+    for cb in await repo.list_category_budgets(user.id):
+        if cb.period == "week":
+            _, _, s_u, e_u = get_week_bounds_utc(ref_utc, user.timezone)
+        else:
+            _, _, _, s_u, e_u = get_month_bounds_utc(month_ref_utc, user.timezone)
+        p_entries = await repo.list_entries_between(user.id, s_u, e_u)
+        spent_c = sum(
+            (
+                convert_amount(en.amount, en.currency, user.currency)
+                for en in p_entries
+                if en.kind == "expense" and en.category == cb.category and en.amount is not None
+            ),
+            Decimal("0"),
+        )
+        pct_c = round(float((spent_c / cb.limit_amount) * Decimal("100"))) if cb.limit_amount > 0 else 0
+        cat_budgets_out.append(
+            {
+                "category": cb.category,
+                "period": cb.period,
+                "limit_amount": float(cb.limit_amount),
+                "spent": float(spent_c),
+                "pct": pct_c,
+                "over": spent_c > cb.limit_amount,
+            }
+        )
+
+    top_tags = [
+        {"tag": t, "count": c}
+        for t, c in (await repo.list_user_tags(user.id))[:8]
+    ]
 
     return {
         "user": {
@@ -197,6 +254,8 @@ async def build_miniapp_dashboard(
         "summary": summary_block,
         "heatmap": heatmap,
         "goals": goals_out,
+        "category_budgets": cat_budgets_out,
+        "top_tags": top_tags,
         "recurring": recurring_out,
         "entries": entries_out,
     }
@@ -255,13 +314,30 @@ async def build_group_miniapp_dashboard(
 
     ref_utc = now_utc or datetime.now(timezone.utc)
     tz = safe_zoneinfo(default_timezone)
-    entries = await repo.list_group_entries(group_chat_id)
+    all_entries = await repo.list_group_entries(group_chat_id)
+    trips = await repo.list_group_trips(group_chat_id)
+    if trips:
+        archived_ids: set[int] = set()
+        for tr in trips:
+            if not tr.is_active and tr.id is not None:
+                archived_ids.update(await repo.list_entry_ids_for_trip(tr.id))
+        entries = [e for e in all_entries if e.id not in archived_ids]
+    else:
+        entries = all_entries
+
+    settlements = await repo.list_group_settlements(group_chat_id)
+    entry_splits = await repo.list_group_entry_splits([e.id for e in entries if e.id is not None])
     expenses = [e for e in entries if e.kind == "expense" and e.amount is not None]
 
-    total, per_person, paid, net, transfers = compute_group_settlements(members, expenses)
+    total, per_person, paid, net, detailed_transfers = compute_group_transfer_details(
+        members, expenses, settlements=settlements, entry_splits=entry_splits
+    )
     names = {m.telegram_user_id: m.display_name for m in members}
     for e in expenses:
         names.setdefault(e.paid_by_tg_id, e.paid_by_name)
+
+    to_ids = list({tu for _fu, _fn, tu, _tn, _a in detailed_transfers})
+    upi_map = await repo.get_upi_profiles(to_ids)
 
     balances_out = [
         {
@@ -275,8 +351,15 @@ async def build_group_miniapp_dashboard(
     ]
 
     transfers_out = [
-        {"from_name": payer, "to_name": receiver, "amount": float(amt)}
-        for payer, receiver, amt in transfers
+        {
+            "from_tg_id": fu,
+            "from_name": fn,
+            "to_tg_id": tu,
+            "to_name": tn,
+            "amount": float(amt),
+            "to_upi": upi_map[tu].upi_id if tu in upi_map else None,
+        }
+        for fu, fn, tu, tn, amt in detailed_transfers
     ]
 
     # Category breakdown for group expenses
