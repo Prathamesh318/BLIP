@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pay via UPI — Blip</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Outfit:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg:#f4f6fc; --surface:#fff; --ink:#13162b; --muted:#68708d; --accent:#5b5fef; --mint:#16b87a; --line:#e4e8f5; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; font-family:"Inter",sans-serif; background:var(--bg); color:var(--ink); }
+    .card { width:100%; max-width:380px; background:var(--surface); border:1px solid var(--line); border-radius:26px; padding:26px 22px; text-align:center; box-shadow:0 24px 60px rgba(19,22,43,.1); }
+    .kicker { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--accent); }
+    h1 { font-family:"Outfit",sans-serif; margin:6px 0 4px; font-size:1.35rem; }
+    .amount { font-family:"Outfit",sans-serif; font-size:2.4rem; font-weight:800; margin:4px 0 14px; letter-spacing:-.03em; }
+    .qr-box { display:inline-flex; padding:12px; background:#fff; border:1px solid var(--line); border-radius:18px; margin-bottom:14px; }
+    .qr-box img { width:200px; height:200px; display:block; }
+    .upi-row { display:flex; align-items:center; justify-content:center; gap:8px; background:var(--bg); padding:8px 12px; border-radius:12px; font-size:.84rem; font-weight:600; margin-bottom:16px; }
+    .copy-btn { border:0; background:var(--accent); color:#fff; border-radius:8px; padding:4px 10px; font-size:.74rem; font-weight:600; cursor:pointer; }
+    .btns { display:grid; gap:9px; }
+    .pay-btn { display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; padding:12px 16px; border-radius:14px; font-weight:700; font-size:.92rem; background:var(--ink); color:#fff; }
+    .pay-btn.primary { background:var(--accent); }
+    .pay-btn.ghost { background:var(--bg); color:var(--ink); border:1px solid var(--line); }
+    .note { margin:14px 0 0; font-size:.78rem; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="kicker">Blip Group Split</div>
+    <h1 id="payee">Pay Member</h1>
+    <div class="amount" id="amt">₹0</div>
+    <div class="qr-box"><img id="qr-img" alt="UPI Payment QR Code" /></div>
+    <div class="upi-row">
+      <span id="upi-id">—</span>
+      <button type="button" class="copy-btn" id="copy-upi">Copy</button>
+    </div>
+    <div class="btns">
+      <a class="pay-btn primary" id="open-upi" href="#">Open UPI App (GPay / PhonePe)</a>
+      <a class="pay-btn ghost" id="open-gpay" href="#">Pay with Google Pay</a>
+      <a class="pay-btn ghost" id="open-phonepe" href="#">Pay with PhonePe</a>
+    </div>
+    <p class="note" id="note-text">After paying, tap “Paid” inside Telegram to update group balances.</p>
+  </main>
+  <script>
+    const p = new URLSearchParams(window.location.search);
+    const pa = p.get("pa") || "";
+    const pn = p.get("pn") || "Member";
+    const am = p.get("am") || "";
+    const cu = (p.get("cu") || "INR").toUpperCase();
+    const tn = p.get("tn") || "Blip split";
+    const sym = { INR: "₹", USD: "$", EUR: "€", GBP: "£" }[cu] || `${cu} `;
+
+    document.getElementById("payee").textContent = `Pay ${pn}`;
+    document.getElementById("amt").textContent = am ? `${sym}${Number(am).toLocaleString("en-IN")}` : "Any amount";
+    document.getElementById("upi-id").textContent = pa || "Missing UPI ID";
+    document.getElementById("note-text").textContent = tn ? `${tn} — after paying, tap “Paid” in Blip.` : "";
+
+    if (pa) {
+      const q = new URLSearchParams({ pa, pn, cu, tn });
+      if (am) q.set("am", am);
+      const upiUri = `upi://pay?${q.toString()}`;
+      document.getElementById("open-upi").href = upiUri;
+      document.getElementById("open-gpay").href = `tez://upi/pay?${q.toString()}`;
+      document.getElementById("open-phonepe").href = `phonepe://pay?${q.toString()}`;
+      document.getElementById("qr-img").src = `/api/v1/pay/qr.svg?${q.toString()}`;
+    }
+
+    document.getElementById("copy-upi").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(pa);
+        document.getElementById("copy-upi").textContent = "Copied!";
+      } catch {
+        document.getElementById("copy-upi").textContent = pa;
+      }
+    });
+  </script>
+</body>
+</html>
